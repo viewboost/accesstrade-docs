@@ -133,7 +133,7 @@ Mỗi dòng là một video. Một video có nhiều lý do cùng lúc thì vẫ
 | 5 | View = 0 hoặc trống | Dịch vụ trả kết quả nhưng không có số view | Vận hành | Mở link kiểm tra, nhập view tay |
 | 6 | Lỗi nhà cung cấp | Dịch vụ crawl của vendor báo lỗi, hoặc chờ kết quả quá 2 giờ | Vận hành; kỹ thuật báo vendor nếu kéo dài quá 1 ngày | Crawl lại; vẫn lỗi thì nhập view tay |
 | 7 | Giới hạn tần suất | Lỗi phía hệ thống mình: gửi quá nhanh, bị chặn tạm thời, đã gửi lại hết lượt | Hệ thống tự gửi lại; vận hành nếu vẫn lỗi | Crawl lại sau; vẫn lỗi thì nhập view tay |
-| 8 | Không có số trong ngày | Video đang theo dõi không có số trong ngày ghi số hôm qua, dù không có lỗi rõ ràng | Vận hành | Crawl lại; vẫn không có thì nhập view tay cho ngày thiếu |
+| 8 | Không có số trong ngày | Video đang theo dõi không có số trong ngày ghi số hôm qua và tới 13:00 hôm nay vẫn chưa crawl được, dù không có lỗi rõ ràng | Vận hành | Crawl lại; vẫn không có thì nhập view tay cho ngày thiếu |
 
 "View giảm" (lần crawl này thấp hơn lần trước) thuộc P2, không có trong danh sách P0.
 
@@ -183,8 +183,6 @@ Danh sách có các cột: video, link, creator, event/mission, nguồn, lý do,
 
 Ví dụ view nhập tay (video có 10.000 view tới hết ngày 01/12):
 
-| Ngày | Chuyện xảy ra | View ghi nhận của ngày |
-| --- | --- | --- |
 **Trường hợp A, có nhập tay:**
 
 | Ngày | Chuyện xảy ra | View ghi nhận của ngày |
@@ -240,7 +238,7 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 | View = 0 | Mở link. View thật khác 0 → nhập view tay kèm ảnh. View thật bằng 0 → Bỏ qua, ghi chú "view thật = 0" |
 | Link bị chặn | Mở link. Xem được → nhập view tay kèm ảnh, báo kỹ thuật. Link sai hoặc để riêng tư → yêu cầu creator sửa |
 | Video bị xoá | Mở link xác nhận đã xoá → Đã xử lý. TikTok: hệ thống tự từ chối bài khi đủ 6 lần không tìm thấy. Nguồn khác: từ chối bài bằng thao tác có sẵn |
-| Token TikTok hết hạn | Kiểm tra creator đã nhận nhắc kết nối lại → trong lúc chờ, nhập view tay → creator kết nối xong thì video rời danh sách nếu không còn ngày thiếu số |
+| Token TikTok hết hạn | Kiểm tra creator đã nhận nhắc kết nối lại → trong lúc chờ, nhập view tay → creator kết nối xong và crawl được thì video tự rời danh sách |
 | Số nhập vượt ngưỡng 50% | Nhập như bình thường → bản ghi chờ duyệt → người có quyền duyệt xem ảnh rồi duyệt hoặc từ chối |
 | Cả event lỡ nhiều ngày (từ P2) | Mở Bù view theo ngày → chọn event, khoảng ngày → xem trước cách chia view → gửi duyệt → áp dụng |
 | Event sắp kết thúc, vừa kết thúc hoặc sắp chốt kỳ | Lọc theo event → xử lý hết trước hạn. Sau ngày kết thúc, kiểm tra danh sách lúc 13:00 hôm sau: video thiếu số ngày cuối thì nhập view tay cho ngày kết thúc → báo kế toán khi danh sách của event trống |
