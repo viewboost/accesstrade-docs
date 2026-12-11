@@ -42,7 +42,7 @@ Nếu lỗi mạng hoặc bị giới hạn tốc độ, hệ thống gửi lạ
 | Video trả view 0 bị bỏ qua lặng lẽ | Hệ thống đánh lỗi rồi dừng, không báo ai | Video có view thật nhưng không được ghi |
 | Creator TikTok hết hạn token bị loại khỏi crawl vĩnh viễn | Không báo vận hành, không nhắc creator kết nối lại | Creator mất view, mất thưởng mà không biết |
 | Job crawl có thể đứng im cả đợt | Không giới hạn thời gian chờ; đợt sau tự bỏ qua | Cả nguồn mất số trong ngày |
-| Event kết thúc là ngừng crawl | Không có giai đoạn chốt số | Lỗi ngày cuối không có cơ hội bù |
+| Event kết thúc là ngừng crawl | Đúng thiết kế, nhưng không ai biết nếu đợt crawl cuối bị lỗi | Ngày cuối thiếu số mà không ai bù |
 | Nhập view tay hay crawl lại đều ghi vào **hôm nay** | Công cụ hiện có không chọn được ngày | View dồn một ngày; biểu đồ lệch; thưởng mốc view, ngân sách tính sai ngày |
 | Nhập view tay không hỗ trợ TikTok, YouTube, Facebook Post | Giới hạn công cụ | Ba nguồn lớn nhất không có đường bù tay |
 | Lịch sử crawl chỉ giữ 3 ngày | Cấu hình lưu log | Không đủ dữ liệu để trả lời khiếu nại cũ |
@@ -105,7 +105,7 @@ Lỗi hàng loạt (cả một nguồn hoặc cả đợt crawl hỏng) không �
 
 Danh sách có các cột: video, link, creator, event, nguồn, lý do, lần crawl thành công cuối, lỗi gần nhất, số ngày chưa cập nhật, **hạn xử lý**, người xử lý, ghi chú.
 
-- **Hạn xử lý** là ngày sớm hơn giữa ngày kết thúc event và ngày chốt kỳ đối soát. Danh sách xếp theo hạn này.
+- **Hạn xử lý** là ngày sớm hơn giữa ngày kết thúc event và ngày chốt kỳ đối soát. Với video thiếu số ngày cuối của event đã kết thúc, hạn là ngày chốt kỳ. Danh sách xếp theo hạn này.
 - Lọc được theo event, nguồn, lý do, ADV.
 - Mọi thao tác được lưu lịch sử: ai, lúc nào, làm gì.
 
@@ -122,13 +122,14 @@ Danh sách có các cột: video, link, creator, event, nguồn, lý do, lần c
 | Hôm nay lỗi, mai crawl được | View của ngày lỗi dồn vào ngày crawl được. Video vẫn nằm trong danh sách với lý do "Không có số trong ngày" cho đến khi vận hành nhập view cho ngày thiếu (hệ thống trừ phần đó khỏi ngày bị dồn) hoặc chọn Bỏ qua để chấp nhận dồn |
 | Hôm nay crawl được, mai lỗi | Số đã ghi giữ nguyên; video vào danh sách theo loại lỗi |
 | Video bị xoá | Giữ nguyên view đã ghi, không thu hồi thưởng đã trả, ngừng crawl video đó |
+| Event kết thúc | Dừng crawl đúng ngày kết thúc, không crawl qua ngày kết thúc. Nếu đợt crawl cuối của ngày kết thúc bị lỗi hoặc thiếu, video vẫn vào danh sách với lý do "Không có số trong ngày" và vận hành nhập view tay cho ngày kết thúc, trước ngày chốt kỳ |
 
 ### Thứ tự làm
 
 | Đợt | Vận hành nhận được | Việc phía kỹ thuật |
 | --- | --- | --- |
 | P0 – Phát hiện và xử lý từng video | Màn Tổng quan và Danh sách cần xử lý; phát hiện video không có số trong chu kỳ ngày; 8 lý do kể trên; Crawl lại gọi ngay (từng video, hàng loạt, cả event × nguồn); nhập view tay chọn ngày hiệu lực, đủ mọi nguồn, bắt buộc ảnh; đánh dấu đã xử lý; creator được nhắc kết nối lại TikTok | Ghi trạng thái crawl từng video; phân loại lỗi theo mã trả về; đánh dấu nguồn view "Crawl" / "Nhập tay"; đặt thời gian chờ tối đa; job không còn "chết lặng lẽ" |
-| P1 – Tự phục hồi | Ít video phải xử lý tay hơn; event kết thúc vẫn được crawl thêm **5 ngày** để chốt số | Dọn kết quả treo; tự gửi lại theo nhịp dài hơn khi bị giới hạn tần suất; khoá chạy dùng chung giữa các máy chủ |
+| P1 – Tự phục hồi | Ít video phải xử lý tay hơn | Dọn kết quả treo; tự gửi lại theo nhịp dài hơn khi bị giới hạn tần suất; khoá chạy dùng chung giữa các máy chủ |
 | P2 – Khắc phục hàng loạt | Bù view theo ngày cho cả event (xem trước, duyệt, hoàn tác); runbook và phân công | Chặn view giảm; giữ log 90 ngày |
 
 Phát hiện thiếu số trong ngày và nhập view đúng ngày được đưa lên P0 vì đây là bài toán gốc của tính năng. Thiếu hai phần này thì thưởng, ngân sách và đối soát vẫn sai ngày.
@@ -161,7 +162,7 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày vào một giờ cố đ
 | Token TikTok hết hạn | Kiểm tra creator đã nhận nhắc kết nối lại → trong lúc chờ, nhập view tay → creator kết nối xong thì video tự rời danh sách |
 | View giảm | Kiểm tra video trên nền tảng; ghi chú nguyên nhân. Hệ thống không ghi số âm |
 | Cả event lỡ nhiều ngày (từ P2) | Mở Bù view theo ngày → chọn event, khoảng ngày → xem trước cách chia view → gửi duyệt → áp dụng |
-| Event sắp kết thúc hoặc sắp chốt kỳ | Lọc theo event → xử lý hết trước hạn → báo kế toán khi danh sách của event trống |
+| Event sắp kết thúc, vừa kết thúc hoặc sắp chốt kỳ | Lọc theo event → xử lý hết trước hạn. Sau ngày kết thúc, kiểm tra danh sách ở mốc 12:00 hôm sau: video thiếu số ngày cuối thì nhập view tay cho ngày kết thúc → báo kế toán khi danh sách của event trống |
 
 View nhập tay được tính thưởng và đối soát theo mục Quy tắc nghiệp vụ ở trên.
 
