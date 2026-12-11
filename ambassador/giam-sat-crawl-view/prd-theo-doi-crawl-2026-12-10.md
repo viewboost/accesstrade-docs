@@ -116,6 +116,7 @@ Danh sách có các cột: video, link, creator, event, nguồn, lý do, lần c
 | Chu kỳ ngày | Từ 12:00 hôm trước đến 12:00 hôm nay, cấu hình được. Chu kỳ này chứa đủ 2 đợt crawl của mọi nguồn |
 | Nút Crawl lại | Gọi crawl ngay, không chờ đợt sau. Kết quả được ghi ở lượt xử lý kế tiếp (phút 50 mỗi giờ) |
 | View nhập tay | Ghi vào **ngày hiệu lực** vận hành chọn, áp dụng cho mọi nguồn. Tính điểm, thưởng mốc view và ngân sách như view crawl được của ngày đó |
+| Dữ liệu crawl về trễ | Số view của một ngày cũ có thể về trễ (đã ghi nhận trễ tới 30 ngày) và ghi đè số đã có. **Ngày đã nhập tay thì dữ liệu crawl về trễ không ghi đè.** Hệ thống lưu số về trễ vào lịch sử của video để đối chiếu khi có khiếu nại |
 | Bằng chứng | Bắt buộc đính ảnh chụp màn hình số view khi nhập tay |
 | Đối soát | Mỗi bản ghi view mang nguồn "Crawl" hoặc "Nhập tay", kèm người nhập và ảnh. Báo cáo đối soát lọc riêng được view nhập tay |
 | Hôm nay lỗi, mai crawl được | View của ngày lỗi dồn vào ngày crawl được. Video vẫn nằm trong danh sách với lý do "Không có số trong ngày" cho đến khi vận hành nhập view cho ngày thiếu (hệ thống trừ phần đó khỏi ngày bị dồn) hoặc chọn Bỏ qua để chấp nhận dồn |
