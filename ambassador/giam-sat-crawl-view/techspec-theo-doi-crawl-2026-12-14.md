@@ -4,7 +4,7 @@
 | --- | --- |
 | PRD | [PRD Theo dõi crawl view, bản 1.6](prd-theo-doi-crawl-2026-12-10.md) |
 | Phân tích gốc | [Crawl view: rà soát điểm yếu (anh Vĩnh, 27/11)](phan-tich-crawl-view-2026-11-27.md) |
-| Phiên bản | 1.2 (14/12/2026) |
+| Phiên bản | 1.3 (14/12/2026) |
 | Người viết | DISO |
 | Người review | Tech lead |
 | Code đối chiếu | `origin/release` của AT-Core/ambassador. Đường dẫn tính từ `backend/`, trừ khi bắt đầu bằng `admin/` hoặc `creator-app/` |
@@ -46,16 +46,16 @@ Không báo lỗi. Yêu cầu nằm trong hàng đợi, gửi khi không có job
 **5. Có phải sửa luồng crawl hiện tại không?**
 Có: thêm ghi trạng thái, truyền content/event/batch theo request, và một chốt chặn ở `ProcessContentCallback`. Không đổi lịch crawl, không đổi cách tính delta.
 
-### 1.4 Còn chờ chốt
+### 1.4 Cách làm mặc định
 
-| # | Câu hỏi | Ảnh hưởng |
+| Điểm | Cách làm | Lý do |
 | --- | --- | --- |
-| 1 | Public và admin service chạy mấy replica trên prod? Code không có điều kiện "instance chính", `schedule.Init()` luôn chạy (`pkg/public/server/initialize/initialize.go:19`) | Nếu > 1 thì mọi cron chạy trùng. Cron mới trong spec đều lấy khoá Redis có thời hạn |
-| 2 | Ảnh bằng chứng nằm ở bucket MinIO **public**, không ký URL (`pkg/file/handler/file.go:78-81`). Chấp nhận không? | Nếu không thì cần endpoint upload vào bucket private |
-| 3 | Mã template email báo cáo do AccessTrade cấp (`internal/constants/email_template.go:9-11`) | Chặn phần báo cáo email tới khi có mã |
-| 4 | Gán quyền mới cho role nào (mục 9) | Chỉ ảnh hưởng migration RBAC |
-| 5 | Ngưỡng duyệt 50% tính trên **tổng phần tăng** thay vì "phần tăng của ngày" như chữ PRD (mục 7.3) | Tính theo ngày thì chia đều nhiều ngày sẽ né được ngưỡng |
-| 6 | Chặn nhập tay cả khi bản đối soát đang chạy (không chỉ "Hoàn thành") | Chặt hơn PRD, để tránh làm hỏng bản đối soát đang chạy |
+| Cron chạy trên nhiều máy | Mọi cron mới lấy khoá Redis có thời hạn (`NewMutexWithExpiration`) và đổi trạng thái bằng update có điều kiện | Code hiện không có điều kiện "instance chính" (`pkg/public/server/initialize/initialize.go:19`); làm vậy thì chạy đúng dù một hay nhiều máy |
+| Ảnh bằng chứng | Dùng endpoint upload có sẵn `/admin/photo` như các màn admin khác (`pkg/file/handler/file.go:73-91`) | Không thêm hạ tầng mới |
+| Mẫu email báo cáo | Gửi qua gateway AccessTrade như email cảnh báo đối soát; mã template đặt trong ENV `CRAWL_REPORT_TEMPLATE_DAILY/WEEKLY/MONTHLY` | Mã template do AccessTrade cấp (`internal/constants/email_template.go:9-11`); code không phụ thuộc giá trị cụ thể |
+| Gán quyền cho role | Theo bảng ở mục 9 | Sửa được bằng migration RBAC sau này |
+| Ngưỡng duyệt 50% | Tính trên **tổng phần tăng** của lần nhập (mục 7.3) | Tính theo từng ngày thì chia đều nhiều ngày sẽ né được ngưỡng |
+| Khoá đối soát | Chặn nhập tay cả khi bản đối soát đang chạy, không chỉ "Đã hoàn thành" (mục 7.6) | Từ `processing` bản đối soát đã chụp số tiền; nhập thêm làm dòng bị từ chối |
 
 ## 2. Phạm vi
 
@@ -65,7 +65,7 @@ Có: thêm ghi trạng thái, truyền content/event/batch theo request, và m�
 | --- | --- |
 | P0a | `crawlState`, `crawl-job-runs`, `crawl-batches`, danh sách cần xử lý (lý do 1–6), Tổng quan, Crawl lại, nhận xử lý / Đã xử lý / Bỏ qua, loại lỗi "Lỗi dữ liệu creator", cờ Quá hạn, tự đóng, thông báo web khi token hết hạn, quyền, chống job chết lặng lẽ (mục 10) |
 | P0b | Nhập view tay cho event/mission đã hết hạn: xem trước, chia đều, duyệt, ảnh, khoá đối soát, chốt chặn kết quả trễ; lọc "có view nhập tay" ở màn đối soát |
-| P0c | Báo cáo email ngày/tuần/tháng (chờ mã template) |
+| P0c | Báo cáo email ngày/tuần/tháng |
 
 P0a không đụng tới thưởng, làm trước được. P0b rủi ro nhất, test trên DB thật.
 
@@ -373,7 +373,7 @@ Kiểm khi xem trước, khi lưu, và lại một lần khi bắt đầu ghi s�
 
 ### 7.3 Duyệt
 
-- `needApproval = true` khi `inc > 0,5 × B` (tổng phần tăng, chờ chốt 1.4 #5). B = 0 thì luôn cần duyệt.
+- `needApproval = true` khi `inc > 0,5 × B` (tổng phần tăng, xem 1.4). B = 0 thì luôn cần duyệt.
 - Bản ghi `pending_approval`: chưa ghi số, chưa có thưởng (AC15).
 - Người có `bonus.approve` duyệt, không được tự duyệt bản ghi của mình. Chuyển `pending_approval → applying` bằng update có điều kiện; chỉ người chuyển được mới chạy ghi số. Từ chối: `rejected` + ghi chú.
 - Không cần duyệt thì chuyển `applying` ngay khi lưu.
@@ -453,8 +453,8 @@ Việc phải làm:
 - Role:
   - `admin` tự có quyền mới trong SeedRoles (`permissionsExcept`).
   - `tech_support` tự có `crawl_monitor.view` qua `viewPermissionsExcept`. Đề xuất giữ (chỉ xem).
-  - Đề xuất cho role vận hành, chờ chốt (1.4 #4): `view` → ops_manager, ops_content, ops_performance; `process` → ops_manager, ops_content; `manual_view` → ops_manager.
-- Migration RBAC cho DB đang chạy (`pkg/admin/server/initialize/rbac_migrations.go`): release đang ở `rbac-v5`, nhưng develop đã dùng `rbac-v6`, `rbac-v7` cho MCN. **Lấy dấu kế tiếp sau mọi dấu đã có trên develop lúc merge** (hiện là `rbac-v8`), xếp sau MCN. Nội dung: Grant `admin` cả 3 mã; Grant `tech_support` `crawl_monitor.view`; Grant role vận hành sau khi chốt 1.4 #4. SeedRoles chỉ dùng cho DB mới.
+  - Role vận hành: `view` → ops_manager, ops_content, ops_performance; `process` → ops_manager, ops_content; `manual_view` → ops_manager.
+- Migration RBAC cho DB đang chạy (`pkg/admin/server/initialize/rbac_migrations.go`): release đang ở `rbac-v5`, nhưng develop đã dùng `rbac-v6`, `rbac-v7` cho MCN. **Lấy dấu kế tiếp sau mọi dấu đã có trên develop lúc merge** (hiện là `rbac-v8`), xếp sau MCN. Nội dung: Grant `admin` cả 3 mã; Grant `tech_support` `crawl_monitor.view`; Grant role vận hành theo dòng trên. SeedRoles chỉ dùng cho DB mới.
 - `internal/constants/permission_docs.go`: thêm mục `permissionDocs` cho 3 mã (Detail, Screens); `crawl_monitor.manual_view` có Notes chứa "Liên quan tiền" (`TestPermissionDocsCoverCatalog`). Cân nhắc đưa `manual_view` vào `PermissionMakerCodes`.
 - Test: cập nhật golden (`go test ./pkg/admin/router -run Golden -update`, review diff). Số mã ghi cứng ở `permission_test.go` và `permission_roles_test.go`: **cộng 3 vào số trên nhánh lúc merge** (sau MCN: 94 → 97, admin 74 → 77, tech_support 27 → 28), sửa comment tương ứng. `TestRBACMigrationsReproduceSeedRoles` phải xanh.
 - FE: thêm 3 mã vào `PERMISSION_CODES` (`admin/src/utils/permission.ts:12`). Thiếu là route mở cho mọi người.
@@ -512,7 +512,7 @@ Mọi cron mới dùng `NewMutexWithExpiration` với thời hạn ≥ thời gi
 ### 11.4 Báo cáo email
 
 - Gateway AccessTrade `POST /v1.0/partner/email/send` (`template_code`, `template_data`, `send_tos`), theo mẫu `notifyMismatches` (`pkg/admin/service/reconciliation_mismatch_notify.go:118-140`).
-- Cần mã template mới từ AccessTrade. Gateway không có tệp đính kèm: số liệu nằm trong nội dung, kèm link về màn hình.
+- Mã template đọc từ ENV `CRAWL_REPORT_TEMPLATE_DAILY/WEEKLY/MONTHLY`. Gateway không có tệp đính kèm: số liệu nằm trong nội dung, kèm link về màn hình.
 - ENV `CRAWL_REPORT_TO` (mặc định `operation@interspace.vn`).
 - Nội dung theo PRD. Tỉ lệ lỗi theo nguồn không tính lỗi dữ liệu creator. Tuần và tháng so với `metrics` kỳ trước trong `crawl-report-logs` (AC31, AC32).
 
@@ -573,7 +573,7 @@ Mọi cron mới dùng `NewMutexWithExpiration` với thời hạn ≥ thời gi
 | Cron chạy trùng nếu nhiều replica | Khoá Redis có thời hạn; update trạng thái có điều kiện; unique theo kỳ cho báo cáo |
 | Số nhập tay đọc sau ngày kết thúc gồm view sau event | PRD đã chấp nhận; ảnh có giờ chụp |
 | Content trùng link | Callback mới có `content`, không còn tra theo link |
-| Ảnh bằng chứng có URL public | Chờ chốt (1.4 #2) |
+| Ảnh bằng chứng có URL public như mọi ảnh upload admin khác | Không đưa thông tin nhạy cảm vào ảnh; đổi sang bucket private là việc chung của file service, ngoài phạm vi |
 | Daily sau của content không dời `Begin/End` khi ghi ngày cũ (`content_analytic_daily.go:381-405`) | Chỉ ảnh hưởng hiển thị Begin/End; ghi nhận, không sửa trong P0 |
 | Cộng trừ thủ công nạp mọi schema mốc active, không lọc hạn (`content_analytic_daily.go:159-190`), nên có thể chi mốc đã hết hạn | Hành vi có sẵn, ngoài phạm vi. Nhập tay đã lọc theo ngày D |
 
@@ -582,5 +582,6 @@ Mọi cron mới dùng `NewMutexWithExpiration` với thời hạn ≥ thời gi
 | Phiên bản | Ngày | Nội dung |
 | --- | --- | --- |
 | 1.0 | 14/12/2026 | Bản đầu, theo PRD 1.6 và code `origin/release` |
+| 1.3 | 14/12/2026 | Bỏ mục câu hỏi chờ chốt, thay bằng cách làm mặc định (khoá Redis cho cron, upload ảnh có sẵn, mã template email qua ENV, quyền theo mục 9) |
 | 1.2 | 14/12/2026 | Kiểm chéo vòng 2: đánh giá Sự cố sau khi batch xong + ngưỡng số lỗi tối thiểu, batch theo job (tách TikTok self, bỏ recrawl), bỏ kết quả cũ về sau, crawl lại lọc lại event lúc gửi, khoảng nhập tay luôn tới E_end, gắn tag trước khi kiểm, đếm lại thưởng mốc trong khoá, giữ ngày đang đối soát, đồng bộ `eventEndAt`, nội dung `rbac-v8` và `permissionDocs`, tên collection thật |
 | 1.1 | 14/12/2026 | Sửa theo kiểm chéo với code: ghi số lặp theo ngày như `runApply`, khoá theo event, lọc schema mốc theo ngày, khoá đối soát mọi trạng thái trừ `rejected`, chặn kết quả trễ ngày ≤ ngày nhập tay, token theo cả `status inactive/expired`, batch chỉ cho cặp có content, `crawl-job-runs`, callback `waiting` không tính thiếu số, truyền batch qua request log, quyền và migration RBAC đúng dấu, màn đối soát lọc view nhập tay |
