@@ -4,7 +4,7 @@
 | --- | --- |
 | Dự án | Ambassador – admin |
 | Ngày | 10/12/2026 (cập nhật 14/12/2026) |
-| Phiên bản | 1.3 |
+| Phiên bản | 1.4 |
 | Trạng thái | Nháp, chờ review |
 | Người viết | DISO |
 | Người review | Huyền (PO) |
@@ -52,6 +52,11 @@ Ngày 11/12:
 Ngày 14/12:
 - Video bị xoá: giữ như hiện nay. Hệ thống gắn tag, vận hành tự từ chối.
 - Nhập view tay **chỉ áp dụng cho content thuộc event đã hết hạn**.
+
+Email chị Vui về plan tháng 12:
+- Lỗi do dữ liệu của creator (link riêng tư, link không tồn tại, link sai…) **không tính vào phạm vi công việc (SOW) của crawl service**.
+- Gửi báo cáo chỉ số theo ngày, tuần, tháng qua email cho operation@interspace.vn, để nhận diện bất thường và biết tình trạng xử lý theo tag.
+- Sau 1 tháng vận hành, vận hành (Ngân) gửi đánh giá.
 
 Mỗi quy tắc trong tài liệu ghi rõ **Đã chốt** hay **Đề xuất**. Quy tắc "Đề xuất" là cách làm mặc định, ai muốn khác thì góp ý khi review. Câu hỏi chưa có câu trả lời nằm ở mục Câu hỏi mở.
 
@@ -117,6 +122,7 @@ Người dùng chính là vận hành. Leader vận hành, kế toán đối so�
 | US7 | Leader vận hành | Xem ai xử lý gì, lúc nào, và thấy video nào đã quá hạn | Phân công và kiểm soát hạn xử lý |
 | US8 | Kế toán đối soát | Biết trước ngày chốt kỳ còn video nào thiếu số, và lọc riêng được view nhập tay | Không chốt kỳ trên số liệu thiếu hoặc chưa kiểm |
 | US9 | Creator | Được nhắc kết nối lại TikTok khi token hết hạn (phạm vi mới) | Không bị mất view, mất thưởng |
+| US10 | Đội vận hành, quản lý | Nhận email báo cáo chỉ số crawl theo ngày, tuần, tháng | Thấy bất thường và tình trạng xử lý mà không cần mở admin |
 
 Vận hành chỉ thấy event của ADV mình được phân, giống các màn admin khác.
 
@@ -138,7 +144,7 @@ Mỗi dòng là một cặp event × nguồn đang chạy, ví dụ "Event Vietj
 | Đã gửi / thành công / lỗi | Số video trong đợt gần nhất |
 | Gửi lại hết lượt | Số video đã gửi lại 3 lần vẫn lỗi |
 | Đang chờ kết quả | Số video đã gửi nhưng chưa có kết quả, kèm thời gian chờ lâu nhất |
-| % cập nhật 24 giờ | Tỉ lệ video đang theo dõi có lần crawl thành công trong 24 giờ qua. Mục tiêu từ 98% trở lên |
+| % cập nhật 24 giờ | Tỉ lệ video đang theo dõi có lần crawl thành công trong 24 giờ qua. Mục tiêu từ 98% trở lên. Không tính video có tag "Lỗi dữ liệu creator" |
 | Trạng thái | **Bình thường**, **Cần chú ý** hoặc **Sự cố**, theo ngưỡng ở mục Quy tắc nghiệp vụ |
 
 Trên mỗi dòng có nút **Crawl lại cả event × nguồn**. Vận hành dùng nút này sau khi kỹ thuật báo đã khắc phục sự cố hàng loạt.
@@ -211,6 +217,9 @@ Cách dùng danh sách:
 | Event kết thúc | Dừng crawl đúng ngày kết thúc, không crawl qua ngày kết thúc. Nếu đợt crawl cuối của ngày kết thúc bị lỗi, video vào danh sách với lý do 6 lúc 13:00 hôm sau, và vận hành nhập view tay cho ngày kết thúc. Nút Crawl lại bị khoá với event đã kết thúc | Đã chốt (PO 11/12), thay cho đề xuất crawl thêm 5 ngày trong phân tích 27/11 |
 | Hạn xử lý | Event/mission đang chạy: 24 giờ kể từ lúc video vào danh sách. Event đã hết hạn: 2 ngày sau ngày kết thúc (cấu hình được), để kịp trước khi kế toán chốt kỳ. Danh sách xếp theo hạn | Đề xuất |
 | Instagram, Shopee | Không tự crawl nên không vào lý do 6 và không tính vào % cập nhật | Đề xuất |
+| Lỗi do dữ liệu creator | Khi xử lý, vận hành chọn loại lỗi. Ba loại **Link riêng tư**, **Link không tồn tại** (gồm video đã xoá) và **Link sai** được gắn tag "Lỗi dữ liệu creator". Video có tag này không tính vào SOW của crawl service: không tính vào % cập nhật 24 giờ, tỉ lệ lỗi của đợt và các chỉ số chất lượng crawl. Video vẫn nằm trong danh sách cho tới khi được xử lý (creator sửa link hoặc bài bị từ chối). Hệ thống không tự phân biệt được các loại này nên tag do vận hành gắn | Theo email chị Vui (plan tháng 12) |
+| Tag tình trạng xử lý | Mỗi video trong danh sách mang hai tag. **Loại lỗi**: Lỗi crawl (lý do 1, 3–6 và "Vẫn xem được") hoặc Lỗi dữ liệu creator. **Trạng thái**: Chưa xử lý, Đang xử lý, Đã xử lý, Bỏ qua, Tự đóng. Lọc và đếm được theo tag trên màn hình và trong báo cáo email | Theo email chị Vui (plan tháng 12); chi tiết là đề xuất |
+| Báo cáo email | Hệ thống tự gửi báo cáo cho operation@interspace.vn: **hằng ngày** (sau giờ kiểm 13:00), **hằng tuần** (sáng thứ Hai) và **hằng tháng** (ngày 1). Nội dung: % cập nhật 24 giờ, tỉ lệ lỗi theo nguồn, số cặp event × nguồn ở trạng thái Cần chú ý / Sự cố; số video vào danh sách theo lý do; số video theo tag loại lỗi và trạng thái; số video quá hạn; số view nhập tay; link về màn Theo dõi crawl. Báo cáo tuần và tháng thêm xu hướng so với kỳ trước. Team anh Vĩnh phụ trách | Theo email chị Vui (plan tháng 12); giờ gửi và nội dung là đề xuất |
 
 ### Ví dụ
 
@@ -252,6 +261,7 @@ Nếu event kết thúc khi video vẫn đang lỗi (ví dụ creator chưa kế
 | Đợt | Vận hành nhận được | Việc phía kỹ thuật |
 | --- | --- | --- |
 | P0 – Phát hiện và xử lý từng video | Màn Tổng quan và Danh sách cần xử lý; kiểm 13:00 theo ngày ghi số, gồm đợt cuối của ngày kết thúc; 6 lý do kể trên; Crawl lại gọi ngay (từng video, hàng loạt, cả event × nguồn) cho event đang chạy; nhập view tay cho event đã hết hạn (chọn ngày hiệu lực, đủ mọi nguồn, bắt buộc ảnh, có quyền riêng, duyệt khi vượt ngưỡng); đánh dấu Đã xử lý / Bỏ qua | Ghi trạng thái crawl từng video; phân loại lỗi theo mã trả về; đánh dấu nguồn view "Crawl" / "Nhập tay"; ghi số nhập tay theo đường của crawl (view theo ngày, số liệu ngày, thưởng, mốc view) cho ngày hiệu lực; kiểm kỳ đối soát đã chốt; dùng lại cờ hết hạn token có sẵn; đặt thời gian chờ tối đa; job không còn "chết lặng lẽ" |
+| P0 – Báo cáo và tag | Tag loại lỗi và trạng thái xử lý; báo cáo email ngày, tuần, tháng gửi operation@interspace.vn | Lưu tag theo video; tính chỉ số loại trừ "Lỗi dữ liệu creator"; job gửi email theo lịch |
 | P0 – phạm vi mới, chờ ước lượng | Creator được nhắc kết nối lại TikTok trên web và qua email | Thông báo và email nhắc 3 ngày một lần |
 | P1 – Tự phục hồi | Ít video phải xử lý tay hơn | Dọn kết quả treo; khi bị giới hạn tần suất thì tự gửi lại với khoảng cách dài hơn; dùng chung khoá chạy giữa các máy chủ |
 | P2 – Khắc phục hàng loạt | Bù view theo ngày cho cả event (xem trước, duyệt, hoàn tác); lý do "View giảm"; runbook và phân công | Giao diện admin trên công cụ `backfill-daily-view` có sẵn; chặn view giảm; giữ log 90 ngày |
@@ -262,7 +272,7 @@ Ngoài phạm vi:
 - tự crawl Instagram và Shopee;
 - nhập view tay cho event đang chạy;
 - tự từ chối video bị xoá;
-- gửi cảnh báo qua Telegram (thay bằng màn hình trong admin);
+- gửi cảnh báo qua Telegram (thay bằng màn hình trong admin và báo cáo email);
 - thay đổi luật tự từ chối bài bị gỡ hashtag.
 
 ## Cách dùng màn hình trong công việc hằng ngày
@@ -288,7 +298,7 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 | Event đã hết hạn, video thiếu số | Mở link, đọc số view trên nền tảng và chụp màn hình. Nhập view tay, chọn ngày hiệu lực, đính ảnh, rồi đánh dấu Đã xử lý |
 | Đợt crawl cuối của ngày kết thúc bị lỗi | Kiểm tra danh sách lúc 13:00 hôm sau. Nhập view tay cho ngày kết thúc. Báo kế toán khi danh sách của event đã trống |
 | View = 0 | Mở link. Nếu view thật khác 0: event đang chạy thì Crawl lại, event đã hết hạn thì nhập view tay kèm ảnh. Nếu view thật bằng 0 thì Bỏ qua, ghi chú "view thật = 0" |
-| Không tìm thấy video | Mở link rồi chọn loại. **Đã xoá**: từ chối bài bằng thao tác có sẵn. **Bị chặn hoặc link sai**: yêu cầu creator sửa. **Vẫn xem được**: event đang chạy thì Crawl lại và báo kỹ thuật, event đã hết hạn thì nhập view tay |
+| Không tìm thấy video | Mở link rồi chọn loại (hệ thống gắn tag "Lỗi dữ liệu creator" cho ba loại đầu). **Đã xoá / không tồn tại**: từ chối bài bằng thao tác có sẵn. **Link riêng tư hoặc link sai**: yêu cầu creator sửa. **Vẫn xem được**: event đang chạy thì Crawl lại và báo kỹ thuật, event đã hết hạn thì nhập view tay |
 | Video TikTok có tag "khong quet duoc video" | Mở link xác nhận đã xoá, rồi từ chối bài. Thưởng chưa chi tự chuyển "Bị từ chối" |
 | Token TikTok hết hạn | Nhắc creator kết nối lại. Event đang chạy: creator kết nối xong và crawl được thì video tự rời danh sách. Event đã hết hạn: nhập view tay cho các ngày thiếu |
 | Số nhập vượt ngưỡng 50% | Nhập như bình thường. Bản ghi chờ duyệt. Người có quyền duyệt thưởng xem ảnh rồi duyệt hoặc từ chối |
@@ -327,6 +337,10 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 | AC26 | Hai vận hành cùng mở một video | Người thứ hai bấm xử lý | Thấy "Đang được xử lý bởi …", không ghi đè được |
 | AC27 | Có thao tác bất kỳ trên danh sách | Xem lịch sử video | Có người, giờ, thao tác, số view trước và sau |
 | AC28 | Vận hành chỉ được phân ADV A | Mở màn hình | Chỉ thấy event của ADV A ở cả Tổng quan và Danh sách |
+| AC29 | Event × TikTok có 100 video đang theo dõi; 5 video lỗi, trong đó 3 video vận hành đã chọn "Link riêng tư" | Xem % cập nhật 24 giờ | Mẫu số là 97 video; 3 video có tag "Lỗi dữ liệu creator" không tính là lỗi crawl |
+| AC30 | Vận hành chọn loại "Link sai" cho một video | Lưu | Video có tag "Lỗi dữ liệu creator" và trạng thái "Đã xử lý"; lọc được theo hai tag này |
+| AC31 | Tới giờ gửi báo cáo ngày | Hệ thống gửi email | operation@interspace.vn nhận email có đủ các chỉ số, số video theo tag loại lỗi và trạng thái, số video quá hạn, link về màn Theo dõi crawl |
+| AC32 | Sáng thứ Hai và ngày 1 hằng tháng | Hệ thống gửi email | Có báo cáo tuần và tháng, kèm so sánh với kỳ trước |
 
 ## Đo thành công, rủi ro và việc còn mở
 
@@ -339,6 +353,7 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 | Video được xử lý | Không đo được | Trước hạn xử lý |
 | % video đang theo dõi có lần crawl thành công trong 24 giờ | Không đo được | Từ 98% trở lên |
 | Video quá hạn mà còn trong danh sách | Không đo được | 0 |
+| Báo cáo chỉ số tới vận hành | Không có | Email ngày, tuần, tháng gửi đúng lịch |
 | Cách khắc phục khi event đã hết hạn mà thiếu số | Dev chạy migration | Vận hành thao tác trên admin |
 
 ### Rủi ro
@@ -365,6 +380,8 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 ### Bước tiếp theo
 
 - [ ] Dev trả lời câu hỏi Q1.
+- [ ] Team anh Vĩnh triển khai theo plan tháng 12, gồm báo cáo email và tag.
+- [ ] Sau 1 tháng vận hành, Ngân gửi đánh giá để chỉnh ngưỡng, chỉ số và nội dung báo cáo.
 - [ ] PO duyệt các quy tắc còn ở trạng thái "Đề xuất".
 - [ ] Ước lượng phạm vi mới: nhắc creator kết nối lại TikTok.
 - [ ] Dev viết phân tích kỹ thuật song song; PO và dev đọc chéo, phản biện (họp 10/12).
@@ -385,3 +402,4 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 | 1.1 | 11/12/2026 | Đánh dấu Đã chốt / Đề xuất theo biên bản họp; kiểm theo ngày ghi số lúc 13:00; định nghĩa "có số" và video đang theo dõi; view nhập tay là tổng view của ngày (kèm ví dụ); kiểm soát nhập tay; nhập ngày cũ và mốc thưởng hết hạn; khoá Crawl lại khi event đã kết thúc; hạn xử lý; ngưỡng mặc định; thứ tự lý do và luật vào/rời danh sách; tiêu chí nghiệm thu; đóng 3 câu hỏi mở bằng cách làm mặc định |
 | 1.2 | 11/12/2026 | Theo quyết định PO 11/12: nhập view tay là tính năng mới cho vận hành; chấp nhận view dồn, ngày đã nhập tay thì lần crawl sau không cộng dồn lại; video chỉ vào danh sách khi tới 13:00 vẫn chưa crawl được; từ chối bài thì huỷ thưởng chưa chi; event kết thúc dừng crawl; sửa nguồn 27/11 là của anh Vĩnh |
 | 1.3 | 14/12/2026 | Theo quyết định PO 14/12: nhập view tay chỉ cho content thuộc event đã hết hạn; video bị xoá giữ như hiện nay (gắn tag, vận hành tự từ chối). Thêm kiểm đợt crawl cuối của ngày kết thúc và ví dụ C. Theo review dev 14/12: ngày ghi số theo ngày gửi yêu cầu; bỏ lý do "Video bị xoá" và "Link bị chặn", gộp vào "Không tìm thấy video"; luật TikTok 6 lần chỉ gắn tag; trạng thái thưởng khi từ chối; dùng cờ hết hạn token có sẵn, nhắc creator là phạm vi mới; ghi số nhập tay theo đường của crawl; kiểm kỳ đối soát và điều kiện lúc lưu; nhập nhiều ngày; mission chỉ cập nhật số liệu; P2 là giao diện trên công cụ backfill. Thêm câu hỏi mở Q1 (chia đều cho mỗi ngày). Tiêu chí nghiệm thu AC1–AC28 |
+| 1.4 | 14/12/2026 | Theo email chị Vui (plan tháng 12): lỗi do dữ liệu creator (link riêng tư, không tồn tại, sai) gắn tag riêng và không tính vào SOW, chỉ số của crawl service; tag loại lỗi và trạng thái xử lý; báo cáo email ngày, tuần, tháng gửi operation@interspace.vn; đánh giá sau 1 tháng vận hành. Thêm US10, AC29–AC32 |
