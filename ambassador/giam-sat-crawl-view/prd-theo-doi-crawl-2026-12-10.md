@@ -8,7 +8,6 @@
 | Trạng thái | Nháp, chờ review |
 | Người viết | DISO |
 | Người review | Huyền (PO) |
-| Bản online | https://claude.ai/artifact/Y649qLbgQxBP5Xkf1F2ayN |
 
 ## Tóm tắt
 
