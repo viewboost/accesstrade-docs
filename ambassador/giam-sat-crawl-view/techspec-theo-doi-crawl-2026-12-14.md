@@ -4,7 +4,7 @@
 | --- | --- |
 | PRD | [PRD Theo dõi crawl view, bản 1.6](prd-theo-doi-crawl-2026-12-10.md) |
 | Phân tích gốc | [Crawl view: rà soát điểm yếu (anh Vĩnh, 27/11)](phan-tich-crawl-view-2026-11-27.md) |
-| Phiên bản | 1.3 (14/12/2026) |
+| Phiên bản | 1.5 (14/12/2026) |
 | Người viết | DISO |
 | Người review | Tech lead |
 | Code đối chiếu | `origin/release` của AT-Core/ambassador. Đường dẫn tính từ `backend/`, trừ khi bắt đầu bằng `admin/` hoặc `creator-app/` |
@@ -50,11 +50,12 @@ Có: thêm ghi trạng thái, truyền content/event/batch theo request, và m�
 
 | Điểm | Cách làm | Lý do |
 | --- | --- | --- |
-| Cron chạy trên nhiều máy | Mọi cron mới lấy khoá Redis có thời hạn (`NewMutexWithExpiration`) và đổi trạng thái bằng update có điều kiện | Code hiện không có điều kiện "instance chính" (`pkg/public/server/initialize/initialize.go:19`); làm vậy thì chạy đúng dù một hay nhiều máy |
+| Cron chạy trên nhiều máy | Mọi cron mới lấy khoá Redis có thời hạn (`NewMutexWithExpiration`) và đổi trạng thái bằng update có điều kiện | Code hiện không có điều kiện "instance chính" (`pkg/public/server/initialize/initialize.go:19`). Khoá Redis chống chạy trùng job mới. Việc nhường nhịp giữa Crawl lại và job crawl cũ vẫn dựa trên cờ trong process; khoá chung cho job crawl cũ là P1 (2.2) |
 | Ảnh bằng chứng | Dùng endpoint upload có sẵn `/admin/photo` như các màn admin khác (`pkg/file/handler/file.go:73-91`) | Không thêm hạ tầng mới |
-| Mẫu email báo cáo | Gửi qua gateway AccessTrade như email cảnh báo đối soát; mã template đặt trong ENV `CRAWL_REPORT_TEMPLATE_DAILY/WEEKLY/MONTHLY` | Mã template do AccessTrade cấp (`internal/constants/email_template.go:9-11`); code không phụ thuộc giá trị cụ thể |
+| Mẫu email báo cáo | Gửi qua gateway AccessTrade như email cảnh báo đối soát. Theo quy ước repo: hằng `EmailTemplateCrawlReport{Daily,Weekly,Monthly}` trong `internal/constants/email_template.go` + file HTML mẫu trong `internal/module/smtp/templates/`. Mã còn trống thì job bỏ gửi và log | Mã do AccessTrade cấp (`email_template.go:9-11`); code chạy được trước khi có mã |
 | Gán quyền cho role | Theo bảng ở mục 9 | Sửa được bằng migration RBAC sau này |
 | Ngưỡng duyệt 50% | Tính trên **tổng phần tăng** của lần nhập (mục 7.3) | Tính theo từng ngày thì chia đều nhiều ngày sẽ né được ngưỡng |
+| Chọn ngày khi nhập tay | Hệ thống tính khoảng ngày (7.1 #4), form chỉ hiển thị, vận hành xác nhận. Lệch chữ PRD ("vận hành chọn ngày", AC13 "chọn 3 ngày thiếu"); QC test AC13 theo cách này | Bỏ bớt ngày làm sai delta và mở đường cho kết quả trễ (7.5) |
 | Khoá đối soát | Chặn nhập tay cả khi bản đối soát đang chạy, không chỉ "Đã hoàn thành" (mục 7.6) | Từ `processing` bản đối soát đã chụp số tiền; nhập thêm làm dòng bị từ chối |
 
 ## 2. Phạm vi
@@ -175,31 +176,34 @@ Tên collection theo `internal/module/database/mongodb/collection.go`: flow là 
 | `lastErrorReason`, `lastErrorMessage`, `lastErrorAt` | Lỗi gần nhất (mã ở 4.3) |
 | `consecutiveFailures` | +1 khi lỗi, về 0 khi thành công |
 | `excludeFromSla` | Vận hành chọn loại "Lỗi dữ liệu creator". Xoá khi crawl thành công lần sau |
+| `acknowledgedThrough` | Khi item Đã xử lý / Bỏ qua: `max(ngày lớn nhất trong missingDates, ngày ghi số của lỗi gần nhất trên item, hôm qua tính theo lúc resolve)`. Job 13:00 không đưa lại các ngày ≤ mốc này |
 
-**`contents-callback`** thêm `content`, `event`, `mission`, `source`, `batch`, `monitorFlaggedAt`. Có `content` thì `ProcessContentCallback` dùng nó; dòng cũ không có thì tra theo `link` như hiện nay.
+**`contents-callback`** thêm `content`, `event`, `mission`, `jobSource`, `batch`, `monitorFlaggedAt`. Có `content` thì `ProcessContentCallback` dùng nó; dòng cũ không có thì tra theo `link` như hiện nay.
 
-**`crawl-request-logs`** thêm `batch`, `event`, `mission`, `source`, `contents[]`. Job gửi lại truyền các trường này sang callback mới.
+**`crawl-request-logs`** thêm `monitorBatch`, `monitorJobSource`, `monitorEvent`, `monitorMission`, `monitorContents[]` (`{link, content}`). **Giữ nguyên** trường `source` có sẵn: job gửi lại đọc nó để gửi lên gateway (`content_catcher/client.go:152`). Job gửi lại chỉ gửi một phần `urls` (lọc event còn hạn), nên tra `content` theo `link` trong `monitorContents` rồi truyền sang callback mới.
 
 **`content-analytic-daily`** thêm `manualViewEntry` (ObjectID).
 
+**`content-follows`** thêm `migrateHash`, `fromManualViewEntry`. Gắn bằng `UpdateMany {content, date: D, type: view}` ngay sau `CreateView` (an toàn vì 7.1 #3 bảo đảm ngày ≥ D không có flow crawl khác; Cộng trừ thủ công nằm ở collection riêng).
+
 **`event-rewards`** thêm `fromManualViewEntry` (bool), dùng chung `migrateHash` = `_id` của bản ghi nhập tay. Thưởng mốc bị dời ngày cũng gắn hai trường này.
 
-**`user-socials`** thêm `tokenExpiredNotifiedAt`. Chỉ xoá ở các chỗ creator kết nối lại và đặt `isTokenExpired = false` (`pkg/public/service/user.go:533, 1617`). Không xoá khi `RenewAccessToken` tự đưa `status` về `active`, để tránh gửi lại thông báo mỗi lần thử.
+**`user-socials`** thêm `tokenExpiredNotifiedAt`. Xoá ở **mọi** nhánh creator kết nối lại (đặt `isTokenExpired = false` hoặc `status = active` do creator thao tác: `pkg/public/service/user.go:511-533, 1617`). Không xoá khi `RenewAccessToken` tự đưa `status` về `active`, để tránh gửi lại thông báo mỗi lần thử.
 
 ### 4.2 Collection mới
 
-**`crawl-job-runs`**: một dòng cho một lần chạy job. `source, startedAt, finishedAt, eventsTotal, batchesCreated`. Màn Tổng quan dùng để xét "Không chạy".
+**`crawl-job-runs`**: một dòng cho một lần chạy job. `jobSource, startedAt, finishedAt, eventsTotal, batchesCreated`. Job 5.3 còn ghi dòng `status = not_run` khi quá giờ dự kiến 30 phút mà job chưa chạy, và `status = stuck` khi job chạy quá `stuckAfterMinutes` mà chưa `finishedAt`. Tổng quan và báo cáo cùng đọc các dòng này. `status ∈ running / finished / not_run / stuck`.
 
 **`crawl-batches`**: một dòng cho một event/mission × nguồn **có ít nhất một content** trong lần chạy.
 
 | Trường | Ghi chú |
 | --- | --- |
-| `jobRun`, `source`, `event` / `mission`, `partner`, `kind` (`scheduled` / `recrawl`) | |
+| `jobRun`, `jobSource`, `event` / `mission`, `partner`, `kind` (`scheduled` / `recrawl`) | |
 | `startedAt`, `finishedAt` | |
 | `totalContents`, `sentLinks`, `sendFailedLinks`, `skippedToken` | Đếm theo **số link**. `skippedToken`: content của userSocial bị bỏ qua vì token |
 | `succeeded`, `failed`, `failedExcluded` | `$inc` khi xử lý kết quả theo `callback.batch`. Content `excludeFromSla` thì đếm vào `failedExcluded`. `401` lần đầu không tính `failed` |
-| `retryExhaustedLinks`, `timedOutLinks` | `$inc` khi log gửi lại hết lượt; khi job 5.3 thấy link chờ quá 2 giờ |
-| `evaluatedAt`, `status` | Đánh giá Bình thường / Cần chú ý / Sự cố (5.2) |
+| `retryExhaustedLinks`, `timedOutLinks`, `expiredLinks` | Hết lượt gửi lại; chờ quá 2 giờ (5.3, giảm 1 nếu sau đó kết quả vẫn về); job gửi lại bỏ vì event hết hạn (không tính vào mẫu số) |
+| `evaluatedAt`, `status` | `status ∈ normal / warning / incident` (Bình thường / Cần chú ý / Sự cố, 5.2) |
 
 Gửi lại thành công thì `$inc sentLinks` của batch (batch lấy từ request log).
 
@@ -207,19 +211,25 @@ Gửi lại thành công thì `$inc sentLinks` của batch (batch lấy từ req
 
 | Trường | Ghi chú |
 | --- | --- |
-| `content`, `event` / `mission`, `eventEndAt`, `partner`, `source`, `user`, `userSocial` | `eventEndAt` để lọc "đang chạy / đã hết hạn" |
+| `content`, `event` / `mission`, `eventEndAt`, `partner`, `source` (nguồn content), `jobSource`, `user`, `userSocial` | `eventEndAt` để lọc "đang chạy / đã hết hạn" |
+| `openedByBatch`, `lastBatch`, `openedAt`, `openReason` | Batch làm mở item, batch của lỗi gần nhất, lúc mở, lý do lúc mở (để báo cáo đếm "vào danh sách theo lý do") |
+| `isOpen` | `true` khi `status ∈ {open, in_progress}`. Dùng cho index unique một phần (`partialFilterExpression: {isOpen: true}` chạy được mọi bản MongoDB) |
 | `reason`, `reasons[]` | `reasons[]` = lỗi 1–5 **gần nhất** (lỗi mới thay lỗi cũ) + `no_data_day` / `token_expired` còn hiệu lực. `reason` = ưu tiên cao nhất trong tập |
 | `missingDates[]` | Các ngày thiếu số |
-| `errorKind` (`crawl` / `creator_data`), `errorType` (`deleted`, `private`, `not_exist`, `wrong_link`, `still_visible`) | |
+| `errorKind` (`crawl` / `creator_data` / trống), `errorType` (`deleted`, `private`, `not_exist`, `wrong_link`, `still_visible`) | Lúc mở: `crawl` với `token_expired`, `zero_view`, `provider_error`, `rate_limited`, `no_data_day`; **trống** ("Chưa phân loại") với `not_found` tới khi vận hành chọn loại. `still_visible` → `crawl`; bốn loại còn lại → `creator_data`. Content còn `excludeFromSla` thì item mới kế thừa `creator_data` |
 | `status` | `open`, `in_progress`, `done`, `skipped`, `auto_closed` |
 | `overdue`, `dueAt` | |
-| `assignee`, `assignedAt`, `note`, `photos[]`, `closedReason`, `closedAt` | |
+| `assignee`, `assignedAt`, `note`, `photos[]`, `closedAt` | |
+| `closedReasonCode`, `closedReason` | Mã: `crawl_success`, `incident`, `rejected`, `expired_30d`, `reconciled`, `manual_view`, `reconnected`, `resolved`, `skipped`; kèm câu hiển thị |
+| `overdueAt` | Lần đầu đặt `overdue` (báo cáo đếm theo kỳ) |
 
-Index unique một phần `{content: 1}` với `status ∈ {open, in_progress}`. Mở item bằng upsert theo `{content, status ∈ open/in_progress}`.
+Index unique một phần `{content: 1}` với `isOpen: true`. Mở item bằng upsert theo `{content, isOpen: true}`.
+
+Luật `reasons[]`: lỗi 2–5 mới thay lỗi 2–5 cũ; `token_expired` giữ riêng, chỉ gỡ khi creator kết nối lại; `no_data_day` gỡ khi `missingDates` rỗng.
 
 **`crawl-monitor-histories`**: `item, content, staff, action, viewBefore, viewAfter, note, photos, createdAt`. Ghi cho mọi thao tác (AC27).
 
-**`crawl-recrawl-requests`**: `contents[], event, source, requestedBy, status (pending, sending, sent, failed), batch, createdAt, sentAt`.
+**`crawl-recrawl-requests`**: tách sẵn theo (event|mission, jobSource) lúc ghi. `contents[], sentContents[], event, mission, jobSource, requestedBy, status (pending, sending, sent, failed), batch, sendingAt, createdAt, sentAt, error`. `sending` quá 15 phút (process chết giữa chừng) thì về `pending` và gửi tiếp phần chưa có trong `sentContents`.
 
 **`manual-view-entries`**:
 
@@ -231,10 +241,23 @@ Index unique một phần `{content: 1}` với `status ∈ {open, in_progress}`.
 | `photos[]` | ≥ 1 |
 | `needApproval`, `status` | `pending_approval`, `applying`, `applied`, `rejected`, `failed` |
 | `noNewReward`, `createdBy`, `approvedBy`, `appliedAt`, `error` | |
+| `applyStartedAt`, `heartbeatAt`, `lastWrittenDay` | `heartbeatAt` đặt ngay khi chuyển `applying`, cập nhật mỗi lần thử lấy khoá và sau mỗi ngày ghi. `applying` mà `heartbeatAt` quá 20 phút (lớn hơn thời gian chờ khoá tối đa 10 phút) → cron 5.5 chuyển `failed` "Gián đoạn" bằng update có điều kiện `status = applying`, ghi `lastWrittenDay`, không tự chạy tiếp (hoàn tác theo runbook) |
+| `item` | Item liên quan, có thể rỗng (nhập từ tab Nhập tay cho content không có item, 11.2) |
 
-**`crawl-report-logs`**: `kind, periodKey, metrics, sentAt`. Unique `{kind, periodKey}`.
+**`crawl-report-logs`**: `kind, periodKey, status (sending, sent, failed, skipped), attempts, error, metrics, sentAt`. Unique `{kind, periodKey}`. Chiếm kỳ bằng insert `status = sending` (trùng khoá thì bỏ qua). Gửi xong → `sent`; lỗi → `failed`, vẫn giữ `metrics`. Cron mỗi giờ gửi lại bản `failed` (tối đa 3 lần).
 
-**`crawl-monitor-config`**: một document chứa ngưỡng (5%, 30%, 98%, 2 giờ, 30 phút, hạn 24 giờ và 2 ngày, giờ kiểm 13:00). P0 không có màn sửa; sửa qua API migration khi cần.
+**`crawl-monitor-config`**: một document. P0 không có màn sửa; sửa qua API migration.
+
+| Khoá | Seed |
+| --- | --- |
+| `warnFailRate`, `incidentFailRate`, `minFailedLinks` | 0.05, 0.30, 10 |
+| `targetUpdatedRate` | 0.98 |
+| `callbackTimeoutMinutes`, `notRunAfterMinutes`, `stuckAfterMinutes` | 120, 30, 180 |
+| `dueHoursRunning`, `dueDaysAfterEnd` | 24, 2 |
+| `schedules` | Giờ dự kiến theo jobSource: tiktok 11:30/23:30, tiktok_self 10:00/22:00, facebook_post 08:30/20:30, youtube 07:00/19:00, threads 05:30/17:30, facebook 04:00/16:00 (khớp `pkg/public/schedule/schedule.go:23-38`) |
+| `disabledJobSources` | Public service ghi lúc khởi động theo ENV (`Facebook.IsEnable = false` → facebook, facebook_post), để admin đọc cùng một nguồn |
+
+Giờ chạy job 13:00 cố định trong cron, không nằm trong config.
 
 ### 4.3 Mã lý do
 
@@ -249,6 +272,24 @@ Index unique một phần `{content: 1}` với `status ∈ {open, in_progress}`.
 
 `401` lần đầu và "Content/Event/Mission/User not found" không mở item (lần đầu sẽ được gửi lại; các trường hợp còn lại không gắn được vào content đang theo dõi).
 
+**Không mở item lỗi 1–5** khi event đã hết hạn và `crawlState.lastSuccessDate ≥` ngày ghi số của callback (ngày đó đã có số, AC8).
+
+### 4.4 Nguồn crawl (`jobSource`)
+
+`jobSource` là job crawl, khác `source` của content. `crawl-job-runs`, `crawl-batches`, `crawl-recrawl-requests`, Tổng quan dùng `jobSource`. Item và bộ lọc danh sách dùng `source` của content.
+
+| `source` content (`internal/constants/content.go:3-14`) | `jobSource` |
+| --- | --- |
+| `tiktok`, không có `userSocial` | `tiktok` |
+| `tiktok`, có `userSocial` | `tiktok_self` |
+| `youtube`, `youtube_shorts` (chung request, `schedule.go:1895-1900`) | `youtube` |
+| `facebook`, `facebook_reels` (chung request, `schedule.go:660-666`) | `facebook` |
+| `facebook_post` | `facebook_post` |
+| `threads` | `threads` |
+| `instagram`, `instagram_reels`, `shopee` | không có (không tự crawl) |
+
+Tổng quan hiện mỗi event × `jobSource` một dòng, nên TikTok có hai dòng: "TikTok" và "TikTok (đã liên kết)". Báo cáo email đếm cặp theo nguồn hiển thị (gộp hai dòng TikTok khi đếm cặp), tỉ lệ lỗi tách theo `jobSource`.
+
 ## 5. Phát hiện lỗi
 
 ### 5.1 Điểm ghi trạng thái
@@ -258,17 +299,20 @@ Index unique một phần `{content: 1}` với `status ∈ {open, in_progress}`.
 | Đầu mỗi job crawl | Tạo `crawl-job-runs` |
 | Mỗi event/mission có ≥ 1 content của nguồn | Tạo / đóng `crawl-batches`. Không có content thì không tạo |
 | Job TikTok self | Đổi aggregate `GetUserSocialAndContent` sang `$push {_id, link}` để có content id. userSocial bị bỏ qua vì token → `skippedToken += n`, mở item `token_expired` cho content của nó |
-| Gửi request | `GetDataV2` trả thêm mã HTTP. Ghi `batch, event, source, contents` vào request log. Gọi `InsertContentCallback` với `content, event, mission, source, batch`. `crawlState.lastRequestedAt` |
+| Gửi request | `GetDataV2` trả thêm mã HTTP. Ghi `monitorBatch, monitorJobSource, monitorEvent / monitorMission, monitorContents[]` vào request log, **không đụng** `source`. Gọi `InsertContentCallback` với `content, event, mission, jobSource, batch`. `crawlState.lastRequestedAt` |
+| Job gửi lại bỏ link vì event hết hạn | `expiredLinks += n` của batch |
 | Gửi lỗi | Mã 0/429/5xx: đã xếp hàng gửi lại, chưa mở item. Lỗi khác: `sendFailedLinks += n`, `provider_error` |
 | `RetryFailedCrawlRequests` thành `failed` | Theo 4.3: `rate_limited` hoặc `provider_error`; `retryExhaustedLinks += n` |
-| `ProcessContentCallback` | Theo bảng 3.2: `crawlState`, `$inc` batch (callback không có `batch` thì bỏ qua bộ đếm), mở hoặc đóng item |
-| Hai chỗ hệ thống đặt `isTokenExpired = true` / `status = inactive, expired` | Mở item `token_expired` cho mọi content đang theo dõi của userSocial; gửi thông báo (mục 8) |
-| `crawlTiktokForUserSocial` (gửi lại sau `401`, `schedule.go:2600-2644`) | Truyền `content, event, source, batch` như job |
+| `ProcessContentCallback` | Theo bảng 3.2: `crawlState`, `$inc` batch (callback không có `batch` thì bỏ qua bộ đếm; kết quả bị bỏ qua vì cũ, vì ngày nhập tay, hay gỡ hashtag thì không tính `failed`; callback đã có `monitorFlaggedAt` thì `timedOutLinks − 1`), mở hoặc đóng item |
+| Vận hành đặt `excludeFromSla` (PATCH) | Với các batch có callback `failed` của content đó: `failed − 1`, `failedExcluded + 1`, đánh giá lại batch |
+| Ba chỗ hệ thống phát hiện hết hạn: `schedule.go:2232` (`isTokenExpired = true`), `GetAccessToken` ghi `inactive`, `RenewAccessToken` ghi `expired` | Mở item `token_expired` cho mọi content đang theo dõi của userSocial; gửi thông báo (mục 8) |
+| Creator kết nối lại (`pkg/public/service/user.go:511-533, 1617`) | Gỡ `token_expired` khỏi item của userSocial; item không còn lý do nào thì đóng `auto_closed` (`reconnected`) |
+| `crawlTiktokForUserSocial` (gửi lại sau `401`, `schedule.go:2600-2644`) | Đổi tham số sang danh sách `{content, link}` lấy từ `callback.content`; dùng lại `batch`, `event` của callback `401` gốc |
 | `crawl-info`, `add-statistic` ghi flow hôm nay (`pkg/admin/service/content.go:105, 1009-1013`) | `MarkSuccess` với `lastSuccessRequestAt = now` |
 
 Gom việc ghi vào package mới `internal/service/crawl_monitor`: `MarkRequested`, `MarkSuccess`, `MarkFailure(reason, message)`, `OpenItem`, `CloseItem`. Các job chỉ gọi hàm.
 
-**Lỗi hàng loạt không đổ vào danh sách** (PRD, AC25): lỗi 1–5 vẫn mở item ngay ở phút 50 như PRD. Khi batch được đánh giá là "Sự cố" (5.2), các item mở từ batch đó được đóng `auto_closed` "Sự cố hàng loạt, xử lý ở Tổng quan"; job 13:00 bỏ cặp event × nguồn đang Sự cố (5.4). Event đã kết thúc thì không đóng, để còn nhập tay.
+**Lỗi hàng loạt không đổ vào danh sách** (PRD, AC25): lỗi 1–5 vẫn mở item ngay ở phút 50 như PRD. Khi batch được đánh giá là "Sự cố" (5.2), các item có `openedByBatch` = batch đó được đóng `auto_closed` (`incident`) "Sự cố hàng loạt, xử lý ở Tổng quan"; item mở từ trước chỉ được cập nhật lý do thì giữ nguyên; job 13:00 bỏ cặp event × nguồn đang Sự cố (5.4). Event đã kết thúc thì không đóng, để còn nhập tay.
 
 **Kết quả cũ về sau**: callback có `createdAt < crawlState.lastSuccessRequestAt` thì callback `completed` "Bỏ qua: đã có kết quả mới hơn", không ghi số. Tránh tụt view khi Crawl lại và đợt theo lịch cùng có kết quả.
 
@@ -278,16 +322,20 @@ Gom việc ghi vào package mới `internal/service/crawl_monitor`: `MarkRequest
 
 ### 5.2 Tổng quan event × nguồn
 
-- **Dòng**: cặp event/mission đang chạy × nguồn có ≥ 1 content đang theo dõi. Nguồn tắt bằng config (Facebook `IsEnable = false`) không có dòng, không tính %.
+- **Dòng**: cặp event/mission đang chạy × `jobSource` (4.4) có ≥ 1 content đang theo dõi. `jobSource` trong `disabledJobSources` không có dòng, không tính %.
 - **Đợt gần nhất, đã gửi / thành công / lỗi, gửi lại hết lượt**: batch `scheduled` mới nhất của cặp, tách riêng job `tiktok` và `tiktok_self`. Batch `recrawl` chỉ hiện số, không dùng để đánh giá trạng thái.
 - **Đang chờ kết quả**: callback `processing` hoặc `waiting` của batch, kèm `now − min(createdAt)`.
 - **% cập nhật 24 giờ** = content đang theo dõi có `lastSuccessAt ≥ now − 24h` / content đang theo dõi. Bỏ khỏi cả tử và mẫu: content `excludeFromSla` (AC29), content tạo sau đợt theo lịch gần nhất của nguồn (chưa tới lượt crawl).
-- **Tỉ lệ lỗi của đợt** = `(failed + sendFailedLinks + retryExhaustedLinks + timedOutLinks) / (totalContents − skippedToken − failedExcluded)`.
-- **Thời điểm đánh giá**: job 5.3 (mỗi 10 phút) đánh giá batch khi đã gửi xong (`finishedAt`), không còn log `retryStatus = pending`, và qua `finishedAt + 2h`. Batch còn kết quả về sau đó thì đánh giá lại.
-- **Không chạy**: quá giờ dự kiến của nguồn 30 phút mà không có `crawl-job-runs` của nguồn đó bắt đầu sau giờ dự kiến.
+- **Tỉ lệ lỗi của đợt** = `(failed + sendFailedLinks + retryExhaustedLinks + timedOutLinks) / (totalContents − skippedToken − failedExcluded − expiredLinks)`.
+- **Thời điểm đánh giá** (job 5.3, mỗi 10 phút):
+  - Ca không gửi được gì (`sentLinks = 0`): đánh giá ngay khi batch `finishedAt` và hết log `retryStatus = pending` (khoảng 20 phút), để kịp AC25.
+  - Ca còn lại: khi `finishedAt`, hết log pending, và qua `finishedAt + 2h`. Kết quả về sau đó thì đánh giá lại.
+- **Hiển thị khi batch mới nhất chưa đánh giá**: lấy trạng thái của batch đã đánh giá gần nhất, kèm nhãn "Đang chạy".
+- **`pairStatus(event, jobSource, at)`**: một hàm chung trong `internal/service/crawl_monitor`, dùng cho Tổng quan, `summary`, job 13:00 và báo cáo. Đọc batch đã đánh giá gần nhất và dòng `not_run` / `stuck` của `crawl-job-runs`.
+- **Không chạy**: quá giờ dự kiến (`schedules` trong config) 30 phút mà không có `crawl-job-runs` của `jobSource` đó bắt đầu sau giờ dự kiến → job 5.3 ghi dòng `not_run`. Job hoặc batch chưa `finishedAt` quá `stuckAfterMinutes` → dòng `stuck` ("Dừng giữa chừng"). Cả hai tính là Sự cố.
 - **Trạng thái** (ngưỡng trong config):
   - Cần chú ý: tỉ lệ lỗi ≥ 5% hoặc % cập nhật < 98%.
-  - Sự cố: tỉ lệ lỗi ≥ 30% **và** số link lỗi ≥ 10 (mức tối thiểu trong config, để event ít video không thành Sự cố vì một video); "Không chạy"; hoặc `totalContents − skippedToken > 0` mà `sentLinks = 0` sau khi hết lượt gửi lại (AC25).
+  - Sự cố: tỉ lệ lỗi ≥ 30% **và** số link lỗi ≥ `minFailedLinks` (để event ít video không thành Sự cố vì một video); "Không chạy" / "Dừng giữa chừng"; hoặc `totalContents − skippedToken > 0` mà `sentLinks = 0` sau khi hết lượt gửi lại (AC25).
 - **Badge menu**: `GET /crawl-monitor/summary`.
 
 "Video đang theo dõi": chưa bị từ chối, thuộc event/mission đang chạy, nguồn có tự crawl; TikTok thêm `totalNotFound < 3`.
@@ -296,7 +344,7 @@ Gom việc ghi vào package mới `internal/service/crawl_monitor`: `MarkRequest
 
 Cron admin mỗi 10 phút. Xét callback:
 - `status = processing`, `createdAt` trong `[now − 26h, now − 2h]`, chưa có `monitorFlaggedAt`;
-- có `content`, content đang theo dõi, `createdAt > crawlState.lastSuccessAt`.
+- có `content`, content đang theo dõi, `createdAt > crawlState.lastSuccessRequestAt`.
 
 → Mở item `provider_error` "Chờ kết quả quá 2 giờ", đặt `monitorFlaggedAt`, `$inc timedOutLinks` của batch. Không đổi trạng thái callback (dọn callback treo là P1). Cửa sổ 26 giờ và điều kiện có `content` loại bỏ hàng tồn callback treo trước ngày lên prod.
 
@@ -306,11 +354,12 @@ Cùng job này đánh giá trạng thái batch (5.2). Batch thành Sự cố th�
 
 Cron admin `0 0 13 * * *`, khoá Redis có thời hạn. D = hôm qua.
 
-1. Lấy content đang theo dõi trong ngày D: event/mission có D trong `[startAt, StartOfDayHCM(endAt − 1s)]`, nên event kết thúc đúng ngày D vẫn được kiểm. Bỏ nguồn đang tắt bằng config.
-2. Content được tạo trước batch `scheduled` cuối cùng của cặp event × nguồn trong ngày D, và `crawlState.lastSuccessDate < D` (hoặc chưa có) → thiếu số.
+1. Lấy content đang theo dõi trong ngày D: event/mission có D trong `[startAt, StartOfDayHCM(endAt − 1s)]`, nên event kết thúc đúng ngày D vẫn được kiểm. Bỏ `jobSource` trong `disabledJobSources`. Bỏ content có daily ngày D mang `manualViewEntry`.
+2. Content được tạo trước batch `scheduled` cuối cùng của cặp event × `jobSource` của nó trong ngày D (ngày D không có batch nào của cặp, ví dụ job không chạy cả ngày: coi mọi content tạo trước cuối ngày D), và `crawlState.lastSuccessDate < D` (hoặc chưa có) → thiếu số.
 3. Bỏ content đang có callback `waiting` với `receivedAt > now − 26h` (số đã về, chỉ chờ xử lý) hoặc `processing` với `createdAt > now − 2h` (AC6).
-4. Bỏ content của cặp event × nguồn đang "Sự cố", trừ khi event đã kết thúc.
-5. Upsert item `no_data_day`. `missingDates` thêm các ngày từ `max(lastSuccessDate + 1, ngày tạo content, ngày bắt đầu event)` tới D.
+4. Bỏ content của cặp có `pairStatus` = Sự cố, trừ khi event đã kết thúc.
+5. Upsert item `no_data_day`. `missingDates` thêm các ngày từ `max(lastSuccessDate + 1, acknowledgedThrough + 1, ngày tạo content, ngày bắt đầu event)` tới D.
+6. Xong thì gọi báo cáo ngày (11.4).
 
 Ngày kết thúc đã có ít nhất một lần crawl thành công thì `lastSuccessDate = D`, không vào danh sách (AC8). Cả ngày lỗi thì vào (AC8b).
 
@@ -319,25 +368,28 @@ Ngày kết thúc đã có ít nhất một lần crawl thành công thì `lastS
 Cron admin mỗi giờ, khoá Redis có thời hạn.
 - `dueAt`: event đang chạy = lúc vào danh sách + 24 giờ. Khi event hết hạn, tính lại `dueAt = max(dueAt, ngày kết thúc + 2 ngày)` và gỡ `overdue` nếu chưa tới hạn mới.
 - `now > dueAt` → `overdue = true`, **không** đóng (AC13c).
+- Bản ghi nhập tay `applying` mà `heartbeatAt` quá 20 phút → `failed` "Gián đoạn" (4.2), item về `open`.
 - Đồng bộ `eventEndAt` của item đang mở từ events/missions (admin sửa được `endAt`, `pkg/admin/service/event.go:316`).
 - Bỏ khỏi `missingDates` những ngày đã quá 30 ngày, hoặc đã bị khoá bởi bản đối soát `completed`. Ngày bị khoá tạm bởi bản đối soát chưa xong thì **giữ lại**, gắn nhãn "Kỳ đang đối soát" (bản đó có thể bị huỷ).
 - Tự đóng (`auto_closed`, ghi lý do):
-  - bài bị từ chối (thao tác từ chối có sẵn cũng gọi `CloseItem` ngay, AC23);
-  - item có ngày thiếu mà sau bước trên `missingDates` rỗng (AC13d);
+  - bài bị từ chối: gọi `CloseItem` trong nhánh `StatusRejected` của `Content().ActionAfterWhenChangeStatus` (`internal/service/content.go`), điểm chung của các đường từ chối (gọi từ `content.go:378, 714`, `pkg/admin/service/content.go:288`). Dev kiểm mọi đường đặt `rejected` đều đi qua hàm này (AC23);
+  - item không có ngày thiếu, event đã hết hạn và `lastSuccessDate ≥ E_end` (ngày cuối đã có số): mã `crawl_success`;
+  - item có ngày thiếu mà sau bước trên `missingDates` rỗng (AC13d): mã `reconciled` nếu có ngày bị bỏ vì đối soát, ngược lại `expired_30d`;
   - mission: không có loại đối soát mission (3.4), chỉ xét điều kiện 30 ngày.
 
 ## 6. Crawl lại
 
 ### 6.1 Luồng
 
-1. Admin `POST /crawl-monitor/recrawl` với `contentIds[]` hoặc `{event, source}`.
+1. Admin `POST /crawl-monitor/recrawl` với `contentIds[]` hoặc `{event, jobSource}`. Theo `{event, jobSource}` mà event đã kết thúc thì trả 400; theo `contentIds` thì bỏ từng content của event đã kết thúc với mã `event_ended`.
 2. Kiểm: event/mission đang chạy (AC18), ADV trong phạm vi, quyền `crawl_monitor.process`, item (nếu có) chưa bị người khác nhận. Bỏ content đã có yêu cầu `pending`.
 3. Ghi `crawl-recrawl-requests` `pending`. Trả "Đã xếp hàng".
 4. Cron public mỗi phút `ProcessRecrawlRequests`:
    - Khoá Redis `crawl-monitor:recrawl` bằng `NewMutexWithExpiration` (thời hạn ≥ thời gian chạy tối đa), chuyển `pending → sending` bằng update có điều kiện.
-   - Chỉ chạy khi không có job crawl nào và job gửi lại không chạy (`isAnyCrawlerRunning()`, `isRunRetryCrawlRequest`). Thêm cờ `isRunRecrawl` vào `crawlerRunFlags` để job gửi lại nhường.
+   - Chỉ chạy khi các cờ job crawl gốc đều tắt và job gửi lại không chạy (kiểm từng cờ gốc và `isRunRetryCrawlRequest`, **không** dùng `isAnyCrawlerRunning()` sau khi đã thêm `isRunRecrawl`, vì hàm sẽ thấy cờ của chính nó). Thêm `isRunRecrawl` vào `crawlerRunFlags` để job gửi lại nhường.
    - Mỗi lượt tối đa 50 request (~50 giây). Job crawl theo lịch khởi động khi `isRunRecrawl` đang bật thì chờ tối đa 60 giây rồi mới chạy (không bỏ lượt). Như vậy tổng không vượt 1 request/giây quá lâu.
-   - Lúc gửi, lọc lại content theo đúng bộ lọc của job theo lịch (event/mission còn hạn như `loadActiveCrawlTargets` của job gửi lại, `schedule_crawl_retry.go:133-145`; trạng thái bài; `totalNotFound`; userSocial `active` và chưa `isTokenExpired`). Event đã hết hạn thì yêu cầu `failed` "Event đã kết thúc".
+   - Gửi tiếp từ phần chưa có trong `sentContents`, cập nhật `sentContents` sau mỗi lô. Hết thì `sent`.
+   - Lúc gửi, lọc lại content theo đúng bộ lọc của job theo lịch (event/mission còn hạn như `loadActiveCrawlTargets` của job gửi lại, `schedule_crawl_retry.go:180-200`; trạng thái bài; `totalNotFound`; userSocial `active` và chưa `isTokenExpired`). Event đã hết hạn thì yêu cầu `failed` "Event đã kết thúc".
    - Gửi như job: lô 10 link, async, nghỉ 1 giây, batch `kind = recrawl`. TikTok self lấy token bằng `GetAccessToken` theo userSocial.
 5. Kết quả xử lý ở phút 50 như mọi callback. Ngày ghi số là ngày gửi.
 
@@ -351,9 +403,9 @@ Cron admin mỗi giờ, khoá Redis có thời hạn.
 
 ### 7.1 Điều kiện
 
-Kiểm khi xem trước, khi lưu, và lại một lần khi bắt đầu ghi số. Ngày cuối của event/mission `E_end = StartOfDayHCM(endAt − 1s)`.
+Kiểm khi xem trước (#1–#8, và #10 nếu truyền `item`) và khi lưu (đủ 10 điều kiện, theo người tạo). Khi bắt đầu ghi số (sau duyệt) kiểm lại #1–#8 và B khớp `baseView`; người duyệt được kiểm `bonus.approve` và ADV. Ngày cuối của event/mission `E_end = StartOfDayHCM(endAt − 1s)`.
 
-1. Event/mission đã hết hạn (`endAt ≤ now`). Đang chạy thì API trả lỗi, FE không hiện nút (AC7).
+1. Event/mission đã hết hạn (`endAt ≤ now`). Đang chạy thì API trả lỗi, FE không hiện nút (AC7). Content không bị từ chối (`status != rejected`), giống backfill.
 2. Mỗi ngày D trong `[ngày bắt đầu, E_end]`.
 3. Không có flow crawl (`content-follows` loại view) nào ngày ≥ D. Đây là "sau ngày đó chưa có lần crawl thành công" (AC11). Daily chỉ do Cộng trừ thủ công sau ngày kết thúc không tính, vì nó góp 0 vào B.
 4. Khoảng ngày do hệ thống tính, vận hành không bỏ bớt được: từ ngày đầu tới **E_end**. Ngày đầu = ngày sớm nhất còn nhập được sau ngày có flow crawl cuối; chưa có flow crawl nào thì = `max(ngày tạo content, ngày bắt đầu event, hôm nay − 30)`. Ngày trước ngày đầu mà không nhập được (quá 30 ngày, đã khoá đối soát) thì phần view của chúng dồn vào ngày đầu. Kết thúc ở E_end để kết quả crawl về trễ của mọi ngày trong event đều bị chặn (7.5).
@@ -382,21 +434,22 @@ Kiểm khi xem trước, khi lưu, và lại một lần khi bắt đầu ghi s�
 
 Tách từ `backfill-daily-view` hai hàm dùng chung (giữ nguyên vòng lặp theo ngày của `runApply`):
 - `WriteViewDay(content, event|mission, day, cumView, addView, tag)`: phần `applyRow`.
-- `AfterViewDay(event, users, day, tag)`: `UpdateStatisticUserEvent` → kiểm mốc → dời thưởng mốc về D → `UpdateAnalyticEventDaily(D)`. Chuyển `redateMilestoneRewards` vào `internal/service`.
+- `AfterViewDay(event, users, day, tag, milestoneSchemas)`: `UpdateStatisticUserEvent` → kiểm mốc với `milestoneSchemas` → dời thưởng mốc về D → `UpdateAnalyticEventDaily(D)`. Nhập tay truyền danh sách đã lọc theo D (bước 2.6); backfill truyền mọi schema active như hiện nay, giữ nguyên hành vi. Chuyển `redateMilestoneRewards` vào `internal/service`.
 
-Nhập tay chạy trong goroutine, **giữ khoá Redis theo event** `manual-view:event:<eventId>` (có thời hạn, gia hạn khi chạy) suốt quá trình, vì mốc tính theo user × event. Mission dùng `manual-view:mission:<missionId>`.
+Nhập tay chạy trong goroutine, **giữ khoá Redis theo event** `manual-view:event:<eventId>` (có thời hạn, gia hạn khi chạy) suốt quá trình, vì mốc tính theo user × event. Mission dùng `manual-view:mission:<missionId>`. Khoá đang bị bản ghi khác giữ thì chờ, thử lại mỗi 5 giây tối đa 10 phút (vẫn `applying`, cập nhật `heartbeatAt` mỗi lần thử); quá hạn thì `failed` "Event đang được nhập tay, thử lại", chưa ghi gì, item về `open`. Lấy được khoá thì kiểm lại `status = applying` trước bước 1; đã bị cron đổi sang `failed` thì nhả khoá và dừng. Mọi lần đổi trạng thái đều dùng update có điều kiện `status = applying`.
 
 1. Tính lại B và ngày có flow crawl cuối. Lệch `baseView` → `failed` trước khi ghi gì (callback trễ hoặc thao tác khác đã đổi số).
 2. Lần lượt từng ngày, ngày cũ trước:
    1. `t = D + 12h`. `CreateView(ctx, content, cumView, &t)`.
    2. Event: `ContentAnalyticDaily().Update(ctx, event, content, &t, nil)`. Mission: `Update(ctx, nil, content, &t, mission)`.
-   3. Gắn ngay `daily.manualViewEntry = entry._id`; event: gắn `migrateHash`, `fromManualViewEntry` cho flow và thưởng statistic của ngày. Làm trước bước kiểm để ngày lỗi vẫn hoàn tác được.
-   4. Kiểm `daily.View.Value − daily.TotalManualView == addView` (daily gồm cả Cộng trừ thủ công, `content_analytic_daily.go:433`). Sai thì dừng, `failed`, `error` ghi ngày lỗi.
+   3. Gắn ngay `daily.manualViewEntry = entry._id`; gắn `migrateHash`, `fromManualViewEntry` cho flow (4.1) và, với event, thưởng statistic của ngày. Cập nhật `lastWrittenDay`, `heartbeatAt`. Làm trước bước kiểm để ngày lỗi vẫn hoàn tác được.
+   4. Kiểm `daily.View.Value − daily.TotalManualView == addView` (daily gồm cả Cộng trừ thủ công, `content_analytic_daily.go:433`). Sai thì dừng, `failed`, `error` ghi ngày lỗi. Công thức này dùng cho cả backfill (ngày backfill chưa từng có Cộng trừ thủ công nên không đổi hành vi).
    5. `statistic.view.total = cumView` (chỉ tăng); `point.total` chỉ với event.
-   6. Event: `AfterViewDay`. Kiểm mốc chỉ với các schema mốc có `[startAt, endAt]` chứa D (gọi `CheckPassSchemaTypeByViewMilestoneWithListSchema` với danh sách đã lọc, **không** gọi `CheckPassSchemaByViewMilestone` vì hàm này nạp mọi schema active). Thưởng mốc vừa sinh = thưởng của event + user, `schema` trong danh sách đã lọc, `createdAt ≥` lúc bắt đầu bước này, chưa có `migrateHash` (chạy trong khoá event nên không lẫn). Chỉ dời những thưởng này.
-3. Cuối cùng `User().UpdateStatistic`.
-4. Event: so tổng thưởng của content cộng thưởng mốc có `migrateHash = entry._id`, trước và sau. Không tăng → `noNewReward = true` (AC19). Mission: không áp dụng.
-5. `status = applied`. Ghi `crawl-monitor-histories`. Bỏ các ngày đã nhập khỏi `missingDates`, rỗng thì đóng item.
+   6. Event: `AfterViewDay`. Kiểm mốc chỉ với các schema mốc có `[startAt, endAt]` chứa D (gọi `CheckPassSchemaTypeByViewMilestoneWithListSchema` với danh sách đã lọc, **không** gọi `CheckPassSchemaByViewMilestone` vì hàm này nạp mọi schema active). Thưởng mốc vừa sinh = thưởng của event + user, `schema` trong danh sách đã lọc, `createdAt ≥` lúc bắt đầu bước này, chưa có `migrateHash`. Chỉ dời những thưởng này. Khoá event chỉ luồng nhập tay giữ, nên kết quả crawl trễ hay Cộng trừ thủ công của content khác cùng user vẫn có thể sinh thưởng mốc cùng lúc và bị dời nhầm; event đã kết thúc nên hiếm, ghi ở 12.2.
+3. Kiểm lại tổng: `B + Σ addView == Σview.value − ΣtotalManualView`. Lệch (callback lọt chốt chặn trong lúc ghi) → `failed` "Lệch tổng".
+4. `User().UpdateStatistic`.
+5. Event: so tổng thưởng của content cộng thưởng mốc có `migrateHash = entry._id`, trước và sau. Không tăng → `noNewReward = true` (AC19). Mission: không áp dụng.
+6. `status = applied`. `crawlState.lastSuccessDate = $max(E_end)`. Ghi `crawl-monitor-histories` (staff = người tạo). Bỏ các ngày đã nhập khỏi `missingDates`; rỗng thì đóng item `done` (`manual_view`, "Đã nhập view tay").
 
 Lỗi giữa chừng: `failed` + `error` (kèm ngày lỗi). Flow, daily, thưởng của mọi ngày đã ghi, kể cả ngày lỗi, đều đã gắn `migrateHash` nên hoàn tác theo runbook backfill.
 
@@ -409,12 +462,14 @@ Trong `ProcessContentCallback`, sau khi lọc view ≤ 0 (`schedule.go:2292-2307
 - Bỏ qua nếu content có daily `manualViewEntry` với ngày ≥ D, hoặc có `manual-view-entries` `applying`/`applied` với một ngày ≥ D. Vì khoảng nhập tay luôn kết thúc ở E_end (7.1 #4), mọi kết quả trễ của event đã nhập tay đều bị chặn.
 - Khi bỏ qua: không `$set` statistic, không `CreateFlow`. Callback `completed`, `description = "Bỏ qua: ngày đã nhập tay"`. Callback giữ 3 tháng làm lịch sử (AC10).
 - Bản ghi nhập tay chuyển `applying` **trước** bước `CreateView` đầu tiên, nên callback xử lý giữa chừng cũng bị chặn.
+- Với content của event/mission đã hết hạn, `ProcessContentCallback` lấy cùng khoá `manual-view:event|mission:<id>` (thời hạn ngắn, chờ tối đa 30 giây, không lấy được thì để lượt sau) quanh đoạn kiểm chặn → ghi số, để không lọt giữa lúc kiểm và lúc ghi. Bước kiểm lại tổng (7.4 bước 3) là lớp chặn cuối.
 
 ### 7.6 Truy vấn khoá đối soát
 
 ```
 db.reconciliation.find({
-  "conditions.events": eventId,
+  "partner": event.partner,
+  "$or": [{"conditions.events": eventId}, {"conditions.events": {$exists: false}}, {"conditions.events": {$size: 0}}],
   "type": {$in: ["event-reward", "event-reward-statistic", "event-reward-milestone"]},
   "status": {$ne: "rejected"},
   "conditions.toAt": {$gte: startOfDayHCM(D)}
@@ -425,7 +480,7 @@ Có kết quả → khoá. Thông báo: `completed` → "Kỳ đối soát đã 
 
 ### 7.7 Màn đối soát
 
-Danh sách và file xuất dòng đối soát thêm cột / bộ lọc "Có view nhập tay" (theo `event-rewards.fromManualViewEntry`), kèm link tới bản ghi nhập tay (người nhập, người duyệt, ảnh, `noNewReward`). Đáp ứng PRD "Báo cáo đối soát lọc riêng được view nhập tay".
+Lúc bản đối soát gom dòng (`ProcessingContent` / `ProcessingMilestone`), ghi `hasManualView` và `manualViewEntry` lên `reconciliation-items` (lấy từ thưởng có `fromManualViewEntry`; lúc này nhập tay đã bị khoá nên số ổn định). Thêm tham số lọc `hasManualView` cho hai route danh sách dòng (content, milestone) và cột trong file xuất, kèm link tới bản ghi nhập tay (người nhập, người duyệt, ảnh, `noNewReward`). Đáp ứng PRD "Báo cáo đối soát lọc riêng được view nhập tay".
 
 ## 8. Thông báo creator khi token hết hạn
 
@@ -435,6 +490,7 @@ Danh sách và file xuất dòng đối soát thêm cột / bộ lọc "Có view
   - `notificationGetActionByType` thêm case `open_self_page`, `Value = "/lien-ket-tai-khoan"` (route trang Quản lý tài khoản, `creator-app/config/routes.ts:72-75`).
   - `GetAppResponse` thêm type mới vào switch `ClickAction` (`:189-197`) để push FCM mở đúng trang.
   - `Options` (`Title`, `Message`, `Text`) bắt buộc khác nil vì bị dereference ở `:138, 164, 203`.
+- Nội dung: `Title = "Tài khoản TikTok cần kết nối lại"`, `Message = "Tài khoản TikTok @<username> đã hết hạn kết nối nên view không được cập nhật. Kết nối lại để không mất view và thưởng."`, `Text = "Kết nối lại"`, category hệ thống có sẵn.
 - `Partner` trống: thông báo hiện ở mọi domain của creator. Creator-app không cần sửa (hiển thị theo `action`).
 - Creator kết nối lại thì xoá `tokenExpiredNotifiedAt` (4.1). Không gửi email (AC24).
 
@@ -452,12 +508,12 @@ Việc phải làm:
 - `pkg/admin/router/routeauth/registry_routes.go`: gắn route. Route `/:id` dùng guard phạm vi ADV kiểu `EventInScope` (`routeauth/partner_scope.go`). API danh sách và đếm (`overview`, `summary`, `items`, `manual-view`) ép `partner ∈ StaffInfo.Partners` như các màn admin khác (`AssignPartnerFilter`, AC28). Crawl lại theo event kiểm ADV của event.
 - Role:
   - `admin` tự có quyền mới trong SeedRoles (`permissionsExcept`).
-  - `tech_support` tự có `crawl_monitor.view` qua `viewPermissionsExcept`. Đề xuất giữ (chỉ xem).
+  - `tech_support` có `crawl_monitor.view` (chỉ xem), tự suy ra qua `viewPermissionsExcept`.
   - Role vận hành: `view` → ops_manager, ops_content, ops_performance; `process` → ops_manager, ops_content; `manual_view` → ops_manager.
-- Migration RBAC cho DB đang chạy (`pkg/admin/server/initialize/rbac_migrations.go`): release đang ở `rbac-v5`, nhưng develop đã dùng `rbac-v6`, `rbac-v7` cho MCN. **Lấy dấu kế tiếp sau mọi dấu đã có trên develop lúc merge** (hiện là `rbac-v8`), xếp sau MCN. Nội dung: Grant `admin` cả 3 mã; Grant `tech_support` `crawl_monitor.view`; Grant role vận hành theo dòng trên. SeedRoles chỉ dùng cho DB mới.
-- `internal/constants/permission_docs.go`: thêm mục `permissionDocs` cho 3 mã (Detail, Screens); `crawl_monitor.manual_view` có Notes chứa "Liên quan tiền" (`TestPermissionDocsCoverCatalog`). Cân nhắc đưa `manual_view` vào `PermissionMakerCodes`.
+- Migration RBAC cho DB đang chạy (`pkg/admin/server/initialize/rbac_migrations.go`): release đang ở `rbac-v5`, nhưng develop đã dùng `rbac-v6`, `rbac-v7` cho MCN. **Lấy dấu kế tiếp sau mọi dấu đã có trên develop lúc merge** (hiện là `rbac-v8`), xếp sau MCN. Nội dung: Grant `admin` cả 3 mã; Grant `tech_support` `crawl_monitor.view`; Grant role vận hành theo dòng trên. Đồng thời thêm đúng các mã đó vào `Permissions` của role tương ứng trong SeedRoles (`internal/constants/permission_roles.go`), không thì `TestRBACMigrationsReproduceSeedRoles` đỏ.
+- `internal/constants/permission_docs.go`: thêm mục `permissionDocs` cho 3 mã (Detail, Screens; `TestPermissionDocsCoverCatalog`). Đưa `crawl_monitor.manual_view` vào `PermissionMakerCodes` (nhập tay sinh thưởng, `bonus.approve` duyệt); Notes của mã này có cả "Liên quan tiền" (`TestPermissionDocsMoneyNotes`) và `nhóm "Tạo khoản tiền"`.
 - Test: cập nhật golden (`go test ./pkg/admin/router -run Golden -update`, review diff). Số mã ghi cứng ở `permission_test.go` và `permission_roles_test.go`: **cộng 3 vào số trên nhánh lúc merge** (sau MCN: 94 → 97, admin 74 → 77, tech_support 27 → 28), sửa comment tương ứng. `TestRBACMigrationsReproduceSeedRoles` phải xanh.
-- FE: thêm 3 mã vào `PERMISSION_CODES` (`admin/src/utils/permission.ts:12`). Thiếu là route mở cho mọi người.
+- FE: thêm 3 mã vào `PERMISSION_CODES` (`admin/src/utils/permission.ts:12`); thiếu là route mở cho mọi người. Thêm khoá gộp `menu.crawlMonitor = can('crawl_monitor.view') || can('bonus.approve')` trong `access.ts`, gắn cho route, để người chỉ có quyền duyệt vào được tab Nhập tay chờ duyệt.
 - Job nền dùng `StaffInfo{AllPartners: true}`.
 
 ## 10. Không để job chết lặng lẽ
@@ -488,6 +544,68 @@ Việc phải làm:
 
 Mọi thao tác ghi trên item (`PATCH`, `resolve`, `recrawl` theo item, `manual-view`) đều yêu cầu `assignee` trống hoặc là mình. Ảnh upload trước qua `/admin/photo` của file service.
 
+### 11.1.1 Mẫu request / response
+
+Theo khuôn phản hồi admin hiện có (`code`, `data`, `message`). Thời gian là ISO, giờ HCM.
+
+`GET /crawl-monitor/overview?event=&jobSource=&partner=`
+```json
+{"rows": [{
+  "event": {"_id": "...", "name": "Event Vietjet", "endAt": "..."},
+  "jobSource": "tiktok", "label": "TikTok",
+  "lastBatch": {"startedAt": "...", "finishedAt": "...", "sent": 980, "succeeded": 930, "failed": 50, "retryExhausted": 3, "evaluated": true},
+  "pending": {"count": 12, "oldestWaitMinutes": 95},
+  "updatedRate24h": 0.97,
+  "status": "warning", "statusLabel": "Cần chú ý", "running": false,
+  "reasons": ["fail_rate"]
+}]}
+```
+`status ∈ normal | warning | incident`; `reasons` gồm `fail_rate`, `updated_rate`, `not_run`, `stuck`, `nothing_sent`.
+
+`GET /crawl-monitor/summary` → `{"incidentCount": 3}`
+
+`GET /crawl-monitor/items?event=&source=&reason=&partner=&eventState=running|ended&status=&errorKind=&overdue=&page=&limit=`
+```json
+{"list": [{
+  "_id": "...", "content": {"_id": "...", "link": "...", "title": "..."},
+  "creator": {"_id": "...", "name": "..."}, "event": {"_id": "...", "name": "...", "endAt": "..."},
+  "source": "tiktok", "eventState": "ended",
+  "reason": "no_data_day", "reasons": ["no_data_day"], "missingDates": ["2026-12-04", "2026-12-05"],
+  "lastSuccessAt": "...", "lastError": {"reason": "provider_error", "message": "...", "at": "..."},
+  "daysWithoutUpdate": 2, "dueAt": "...", "overdue": false,
+  "status": "open", "errorKind": "crawl", "errorType": null,
+  "assignee": null, "note": ""
+}], "total": 120}
+```
+
+`GET /crawl-monitor/items/:id` → item như trên, thêm `histories[]` (`staff, action, viewBefore, viewAfter, note, photos, createdAt`) và `callbacks[]` (5 callback gần nhất: `createdAt, status, description`).
+
+`POST /crawl-monitor/items/:id/claim` → `{"item": {...}}`. Người khác đã nhận: HTTP 409, `message = "Đang được xử lý bởi <tên>"` (AC26).
+
+`PATCH /crawl-monitor/items/:id` với `{"errorType": "private", "note": "...", "photos": ["https://..."]}` → `{"item": {...}}`.
+
+`POST /crawl-monitor/items/:id/resolve` với `{"status": "done" | "skipped", "note": "...", "photos": []}` → `{"item": {...}}`.
+
+`POST /crawl-monitor/recrawl` với `{"contentIds": ["..."]}` hoặc `{"event": "...", "jobSource": "tiktok"}` → `{"queued": 25, "skipped": [{"content": "...", "reason": "event_ended" | "already_queued" | "claimed_by_other"}]}`. Gọi theo `{event, jobSource}` mà event đã kết thúc: HTTP 400 (AC18); theo `contentIds` thì bỏ từng content trong `skipped`.
+
+`POST /crawl-monitor/manual-view/preview` với `{"content": "...", "totalView": 13001, "readAt": "..."}`
+```json
+{"baseView": 10000, "manualAdjustTotal": 0, "increase": 3001,
+ "days": [{"date": "2026-12-03", "addView": 1000, "cumView": 11000},
+          {"date": "2026-12-04", "addView": 1000, "cumView": 12000},
+          {"date": "2026-12-05", "addView": 1001, "cumView": 13001}],
+ "needApproval": false, "errors": []}
+```
+`errors[]` là mã điều kiện 7.1 không qua: `event_running`, `content_rejected`, `has_later_crawl`, `older_than_30d`, `reconciliation_locked`, `reconciliation_running`, `reward_completed`, `below_base`, `photo_required`, `claimed_by_other`.
+
+`POST /crawl-monitor/manual-view` với `{"content": "...", "totalView": 13001, "readAt": "...", "photos": ["https://..."], "item": "..."}` → `{"entry": {"_id": "...", "status": "applying" | "pending_approval"}}`. FE hỏi lại `GET /crawl-monitor/manual-view/:id` tới khi `applied` / `failed`.
+
+`POST /crawl-monitor/manual-view/:id/approve` → `{"entry": {...}}`; `/reject` với `{"note": "..."}`.
+
+`GET /crawl-monitor/manual-view/content-lookup?q=<link hoặc id>` (`crawl_monitor.manual_view`, ép phạm vi ADV) → `{"content": {...}, "event": {...}, "eventEnded": true, "openItem": null}`.
+
+`GET /crawl-monitor/manual-view?status=&event=&page=&limit=` → `{"list": [{"_id": "...", "content": {...}, "event": {...}, "totalView": 13001, "days": [...], "needApproval": false, "status": "applied", "createdBy": {...}, "approvedBy": null, "photos": [...], "noNewReward": false, "error": null, "createdAt": "..."}], "total": 8}`.
+
 ### 11.2 Màn hình admin
 
 - Route mới trong `admin/config/routes.ts`, nhãn trong `admin/src/locales/vi-VN/menu.ts`, badge số "Sự cố".
@@ -495,7 +613,9 @@ Mọi thao tác ghi trên item (`PATCH`, `resolve`, `recrawl` theo item, `manual
 - Drawer chi tiết video: lý do, ngày thiếu, lịch sử, callback gần nhất.
   - "Crawl lại", "Nhận xử lý", "Đã xử lý / Bỏ qua": event đang chạy (Crawl lại) và có `crawl_monitor.process`.
   - "Nhập view tay": event đã hết hạn **và** có `crawl_monitor.manual_view` (AC16).
-- Form nhập tay: tổng view, giờ chụp, ảnh, các ngày (mặc định `missingDates`), bảng xem trước số chia từng ngày, `manualAdjustTotal`.
+- Route `/crawl-monitor`, tab qua query `?tab=overview|items|manual`. Tab Tổng quan, Cần xử lý cần `crawl_monitor.view`; tab Nhập tay chờ duyệt mở khi có `crawl_monitor.view` hoặc `bonus.approve`.
+- Form nhập tay: tổng view, giờ chụp, ảnh. Các ngày và số chia từng ngày do hệ thống tính, chỉ hiển thị (7.1 #4); kèm `manualAdjustTotal`.
+- Lối vào thứ hai cho content không có item (Instagram, Shopee, hay video không vào danh sách): tab Nhập tay có ô tìm content theo link hoặc ID. Khi không có item thì bỏ điều kiện assignee, không có bước đóng item, lịch sử ghi `item = null`.
 
 ### 11.3 Cron mới
 
@@ -507,27 +627,45 @@ Mọi cron mới dùng `NewMutexWithExpiration` với thời hạn ≥ thời gi
 | admin | `0 */10 * * * *` | Callback chờ quá 2 giờ (5.3) |
 | admin | `0 0 13 * * *` | Ngày không có số (5.4) |
 | admin | `0 5 * * * *` | Hạn, Quá hạn, tự đóng (5.5) |
-| admin | `0 15 13 * * *`, `0 0 8 * * 1`, `0 0 8 1 * *` | Báo cáo ngày, tuần, tháng. Thêm unique `crawl-report-logs` |
+| admin | (cuối job 13:00) | Báo cáo ngày (5.4 bước 6) |
+| admin | `0 0 8 * * 1`, `0 0 8 1 * *` | Báo cáo tuần, tháng |
+| admin | `0 30 * * * *` | Gửi lại báo cáo `failed` (`attempts < 3`) và `sending` quá 30 phút; sau 14:00 mà chưa có log kỳ ngày D thì tự chạy báo cáo ngày |
 
 ### 11.4 Báo cáo email
 
 - Gateway AccessTrade `POST /v1.0/partner/email/send` (`template_code`, `template_data`, `send_tos`), theo mẫu `notifyMismatches` (`pkg/admin/service/reconciliation_mismatch_notify.go:118-140`).
-- Mã template đọc từ ENV `CRAWL_REPORT_TEMPLATE_DAILY/WEEKLY/MONTHLY`. Gateway không có tệp đính kèm: số liệu nằm trong nội dung, kèm link về màn hình.
-- ENV `CRAWL_REPORT_TO` (mặc định `operation@interspace.vn`).
-- Nội dung theo PRD. Tỉ lệ lỗi theo nguồn không tính lỗi dữ liệu creator. Tuần và tháng so với `metrics` kỳ trước trong `crawl-report-logs` (AC31, AC32).
+- Mã template là hằng trong `email_template.go` (1.4). Gateway không có tệp đính kèm: số liệu nằm trong nội dung, kèm link `ADMIN_WEB_HOST + /crawl-monitor` (thiếu `ADMIN_WEB_HOST` thì gửi không kèm link, log cảnh báo).
+- ENV `CRAWL_REPORT_TO`, nhiều địa chỉ phân tách bằng dấu phẩy. Chỉ mặc định `operation@interspace.vn` khi `ENV = production`; môi trường khác thiếu biến thì bỏ gửi và log.
+- Báo cáo ngày được gọi ở cuối job 13:00 (5.4 bước 6), không chạy theo giờ cố định.
+- Kỳ và `periodKey`: ngày = hôm qua 00:00–24:00 HCM (`2026-12-13`); tuần = thứ Hai–Chủ nhật trước (`2026-W50`); tháng = tháng dương lịch trước (`2026-12`).
+
+| Chỉ số | Ngày | Tuần / tháng |
+| --- | --- | --- |
+| % cập nhật 24 giờ | Ảnh chụp lúc gửi | Trung bình `metrics` của các báo cáo ngày trong kỳ |
+| Tỉ lệ lỗi theo `jobSource` | Các batch `scheduled` trong ngày | Cộng dồn bộ đếm các batch trong kỳ |
+| Số cặp Cần chú ý / Sự cố | `pairStatus` lúc gửi, gộp hai dòng TikTok | Số batch `warning` và số lần vào Sự cố trong kỳ (batch `incident` + dòng `not_run` / `stuck`) |
+| Số video vào danh sách theo lý do | Item có `openedAt` trong ngày, theo `openReason`, không tính `closedReasonCode = incident` | Như ngày, trong kỳ |
+| Số video theo loại lỗi, trạng thái | Ảnh chụp item đang mở lúc gửi | Item mở trong kỳ, theo trạng thái cuối |
+| Số video quá hạn | Ảnh chụp lúc gửi | Số item có `overdueAt` trong kỳ (`overdueAt` ghi lần đầu khi đặt `overdue`, thêm vào item) |
+| Số view nhập tay | Σ `addView` của bản ghi `applied` có `appliedAt` trong ngày | Cộng dồn trong kỳ |
+
+- Tuần và tháng so với `metrics` kỳ trước trong `crawl-report-logs` (AC31, AC32).
 
 ### 11.5 Migration và lên prod
 
 1. Index:
    - `contents-callback`: `{status, createdAt}`, `{batch, status}`, `{content, status}`.
-   - `crawl-batches`: `{event, source, startedAt}`. `crawl-job-runs`: `{source, startedAt}`.
-   - `crawl-monitor-items`: unique một phần `{content}`; `{partner, status, dueAt}`.
+   - `crawl-batches`: `{event, jobSource, startedAt}`. `crawl-job-runs`: `{jobSource, startedAt}`.
+   - `crawl-monitor-items`: unique một phần `{content}` với `{isOpen: true}`; `{partner, status, dueAt}`; `{openedByBatch}`.
+   - `crawl-recrawl-requests`: `{status, createdAt}`, `{contents, status}`.
+   - `crawl-report-logs`: unique `{kind, periodKey}`.
    - `manual-view-entries`: `{content, status}`.
    - `content-analytic-daily {content, date}` đã có (`internal/module/database/mongodb/index.go:197`).
-2. Migration qua API job (dry-run, rồi chạy, theo dõi `GET /migration/jobs/:id`): khởi tạo `crawlState.lastSuccessRequestAt/Date` cho content thuộc event/mission đang chạy, lấy từ callback `completed` "Success" mới nhất của link; không có thì từ flow view cuối trong `content-follows` hoặc `content-follow-backups`. Không lấy daily cuối, vì daily có thể sinh từ Cộng trừ thủ công.
+2. Migration qua API job (dry-run, rồi chạy, theo dõi `GET /migration/jobs/:id`): khởi tạo `crawlState.lastSuccessRequestAt/Date` và `lastSuccessAt` cho content thuộc event/mission đang chạy hoặc kết thúc trong 30 ngày gần nhất, lấy từ callback `completed` "Success" mới nhất của link; không có thì từ flow view cuối trong `content-follows` hoặc `content-follow-backups`. Không lấy daily cuối, vì daily có thể sinh từ Cộng trừ thủ công.
 3. Migration RBAC (mục 9).
-4. Seed `crawl-monitor-config`.
-5. Lên P0a trước, chạy 2–3 ngày kiểm số liệu Tổng quan và job 13:00, rồi lên P0b.
+4. Seed `crawl-monitor-config` (4.2).
+5. Template email: dựng 3 file `internal/module/smtp/templates/crawl_report_{daily,weekly,monthly}_email.html` theo bảng chỉ số 11.4, gửi AccessTrade cấp mã, điền hằng trong `email_template.go`; đặt `CRAWL_REPORT_TO`, `ADMIN_WEB_HOST` trên Infisical. Chưa có mã hoặc thiếu người nhận thì P0c lên vẫn được: job vẫn ghi `crawl-report-logs` kèm `metrics` với `status = skipped` (để báo cáo tuần/tháng có số), không gửi, log.
+6. Lên P0a trước, chạy 2–3 ngày kiểm số liệu Tổng quan và job 13:00, rồi lên P0b.
 
 ### 11.6 Test
 
@@ -569,19 +707,22 @@ Mọi cron mới dùng `NewMutexWithExpiration` với thời hạn ≥ thời gi
 
 | Rủi ro | Cách giảm |
 | --- | --- |
-| Ghi số ngày cũ sai làm lệch thưởng | Kiểm `daily.View.Value == addView`; kiểm lại B trước khi ghi; test so với backfill; `migrateHash` để hoàn tác |
+| Ghi số ngày cũ sai làm lệch thưởng | Kiểm `daily.View.Value − daily.TotalManualView == addView`; kiểm lại B trước khi ghi; test so với backfill; `migrateHash` để hoàn tác |
 | Cron chạy trùng nếu nhiều replica | Khoá Redis có thời hạn; update trạng thái có điều kiện; unique theo kỳ cho báo cáo |
 | Số nhập tay đọc sau ngày kết thúc gồm view sau event | PRD đã chấp nhận; ảnh có giờ chụp |
 | Content trùng link | Callback mới có `content`, không còn tra theo link |
 | Ảnh bằng chứng có URL public như mọi ảnh upload admin khác | Không đưa thông tin nhạy cảm vào ảnh; đổi sang bucket private là việc chung của file service, ngoài phạm vi |
 | Daily sau của content không dời `Begin/End` khi ghi ngày cũ (`content_analytic_daily.go:381-405`) | Chỉ ảnh hưởng hiển thị Begin/End; ghi nhận, không sửa trong P0 |
+| Thưởng mốc do đường khác (callback trễ, Cộng trừ thủ công) sinh cùng lúc với nhập tay có thể bị dời ngày nhầm | Chỉ dời thưởng của schema đã lọc, `createdAt ≥` lúc bắt đầu, chưa có `migrateHash`; event đã kết thúc nên hiếm |
 | Cộng trừ thủ công nạp mọi schema mốc active, không lọc hạn (`content_analytic_daily.go:159-190`), nên có thể chi mốc đã hết hạn | Hành vi có sẵn, ngoài phạm vi. Nhập tay đã lọc theo ngày D |
 
 ## Lịch sử thay đổi
 
 | Phiên bản | Ngày | Nội dung |
 | --- | --- | --- |
+| 1.5 | 14/12/2026 | Kiểm nhất quán toàn văn: trường request log và callback thống nhất `monitor*` / `jobSource`, enum trạng thái batch và job-run, heartbeat khi chờ khoá, báo cáo ngày chỉ gọi từ job 13:00 + cron gửi lại, `acknowledgedThrough` cho item không có ngày thiếu, mã lý do đóng cho từng nhánh, gỡ `token_expired` khi kết nối lại, API tra content và danh sách nhập tay, migration gồm event kết thúc trong 30 ngày |
+| 1.4 | 14/12/2026 | Kiểm "đủ để code" theo từng đợt: thêm `jobSource` (4.4) và bảng ánh xạ nguồn, `pairStatus` dùng chung, dòng `not_run` / `stuck`, đánh giá sớm ca không gửi được, khoá config đầy đủ, item có `openedByBatch` / `openReason` / `isOpen` / mã lý do đóng, `acknowledgedThrough`, luật `errorKind` và `reasons[]`, hàng đợi crawl lại gửi tiếp được, bản ghi nhập tay có heartbeat và chờ khoá, kiểm lại tổng sau khi ghi, khoá ngắn ở callback, gắn tag flow, lối nhập tay cho content không có item, bảng chỉ số báo cáo theo kỳ, gửi lại báo cáo lỗi, template theo quy ước repo |
+| 1.3 | 14/12/2026 | Bỏ mục câu hỏi chờ chốt, thay bằng cách làm mặc định |
+| 1.2 | 14/12/2026 | Kiểm chéo vòng 2 với code |
+| 1.1 | 14/12/2026 | Kiểm chéo vòng 1 với code |
 | 1.0 | 14/12/2026 | Bản đầu, theo PRD 1.6 và code `origin/release` |
-| 1.3 | 14/12/2026 | Bỏ mục câu hỏi chờ chốt, thay bằng cách làm mặc định (khoá Redis cho cron, upload ảnh có sẵn, mã template email qua ENV, quyền theo mục 9) |
-| 1.2 | 14/12/2026 | Kiểm chéo vòng 2: đánh giá Sự cố sau khi batch xong + ngưỡng số lỗi tối thiểu, batch theo job (tách TikTok self, bỏ recrawl), bỏ kết quả cũ về sau, crawl lại lọc lại event lúc gửi, khoảng nhập tay luôn tới E_end, gắn tag trước khi kiểm, đếm lại thưởng mốc trong khoá, giữ ngày đang đối soát, đồng bộ `eventEndAt`, nội dung `rbac-v8` và `permissionDocs`, tên collection thật |
-| 1.1 | 14/12/2026 | Sửa theo kiểm chéo với code: ghi số lặp theo ngày như `runApply`, khoá theo event, lọc schema mốc theo ngày, khoá đối soát mọi trạng thái trừ `rejected`, chặn kết quả trễ ngày ≤ ngày nhập tay, token theo cả `status inactive/expired`, batch chỉ cho cặp có content, `crawl-job-runs`, callback `waiting` không tính thiếu số, truyền batch qua request log, quyền và migration RBAC đúng dấu, màn đối soát lọc view nhập tay |
