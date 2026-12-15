@@ -4,7 +4,7 @@
 | --- | --- |
 | Dự án | Ambassador – admin |
 | Ngày | 10/12/2026 (cập nhật 15/12/2026) |
-| Phiên bản | 2.2 |
+| Phiên bản | 2.3 |
 | Trạng thái | Đang review vòng 2 |
 | Người viết | DISO |
 | Người review | Anh Vĩnh (AccessTrade), Định (DISO) |
@@ -129,7 +129,7 @@ Hệ thống chỉ gửi lại khi **gửi request sang nhà cung cấp không t
 | US2 | Vận hành | Xem từng request gửi sang nhà cung cấp và kết quả của từng link | Biết lỗi do nhà cung cấp hay do hệ thống không gửi |
 | US3 | Vận hành | Có danh sách video chưa có view trong ngày, xếp theo hạn SLA | Nhập tay kịp, không lỡ ngày nào |
 | US4 | Vận hành | Nhập tổng view đọc được, kèm ảnh, cho video của event đang chạy hoặc đã hết hạn, mọi nguồn | Số liệu theo ngày đúng, thưởng và ngân sách tính đúng ngày, không cần dev chạy migration |
-| US5 | Người duyệt | Xem và duyệt các lượt nhập lớn, xem lịch sử nhập, hoàn tác lượt nhập sai | Kiểm soát sai số, sửa được khi nhập nhầm |
+| US5 | Người review | Xem lại các lượt nhập, xem lịch sử nhập, hoàn tác lượt nhập sai | Kiểm soát sai số, sửa được khi nhập nhầm |
 | US6 | Leader vận hành | Thấy ai xử lý gì, video nào quá hạn SLA | Phân công và kiểm soát hạn |
 | US7 | Kế toán đối soát | Biết trước khi lấy danh sách đối soát còn video nào chưa xử lý; lọc riêng view nhập tay | Không chốt kỳ trên số liệu thiếu |
 | US8 | ADV | Có số view từng ngày đúng | Theo dõi chất lượng video và sức khoẻ event |
@@ -212,7 +212,7 @@ Hệ thống chỉ hiện ra ngày nào video chưa có view và chừa chỗ đ
 | Lỗi nhà cung cấp | Callback báo lỗi, hoặc chờ quá 2 giờ chưa có kết quả |
 | Không gửi được | Gửi request thất bại hết lượt, hoặc không có request nào cho video trong đợt |
 
-Màn 3 có thêm tab **Lịch sử nhập tay** (họp 14/12): mỗi lượt nhập có người nhập, giờ nhập, số nhập, giờ đọc số, ảnh, người duyệt (nếu có), các ngày được ghi và số ghi từng ngày, trạng thái (đã ghi, chờ duyệt, bị từ chối, tự huỷ, đã hoàn tác).
+Màn 3 có thêm tab **Lịch sử nhập tay** (họp 14/12): mỗi lượt nhập có người nhập, giờ nhập, số nhập, giờ đọc số, ảnh, người review, các ngày được ghi và số ghi từng ngày, trạng thái (đã ghi, đã hoàn tác).
 
 ## Rule của màn "Video chưa có view trong ngày"
 
@@ -355,19 +355,16 @@ Các ví dụ dùng tháng 12/2026.
 | Kết quả về trễ của request gửi **trước giờ nhập**, cho ngày đã nhập tay | Không ghi. Chỉ lưu vào lịch sử để đối chiếu. Áp dụng cho mọi ngày từ ngày nhập tay cuối trở về trước | Đã chốt (PO 11/12); là code mới (Theo review 15/12) |
 | Lượt crawl về sau có số **cao hơn** số nhập tay | Ghi phần tăng tính từ số nhập tay, vào ngày gửi request | Đã chốt (PO 11/12) |
 | Lượt crawl về sau có số **thấp hơn** số nhập tay | **Không ghi phần chênh âm, không đè tổng view.** Tổng view giữ ở số nhập tay. Kết quả lưu vào lịch sử; lượt nhập được gắn cờ "Crawl thấp hơn số nhập tay" và đưa vào danh sách cần review. Khi lượt crawl sau đó vượt số nhập tay thì ghi phần tăng như bình thường. Nghĩa là nhập cao hơn thực tế thì những ngày sau không phát sinh thêm view và thưởng cho tới khi view thật vượt số đã nhập | Đề xuất, khớp ý họp 14/12 (hiện code ghi phần chênh âm và đè tổng) |
-| Số nhập tay cao hơn thực tế đã sinh thưởng | Vận hành chịu trách nhiệm. Phía product không chạy migration. Muốn sửa thì người duyệt **hoàn tác** lượt nhập trước khi bị khoá đối soát | Đã chốt (PO 14/12) |
+| Số nhập tay cao hơn thực tế đã sinh thưởng | Vận hành chịu trách nhiệm. Phía product không chạy migration. Muốn sửa thì người có quyền **hoàn tác** lượt nhập trước khi bị khoá đối soát | Đã chốt (PO 14/12) |
 | Hôm nay lỗi, mai crawl được, không ai nhập tay | Chấp nhận view dồn sang ngày crawl được | Đã chốt (PO 11/12) |
 
 ### Kiểm soát
 
 | Chủ đề | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| Ngưỡng duyệt | Lượt nhập cần người thứ hai duyệt trước khi ghi khi **cả hai** điều kiện đúng: phần tăng của cả lượt nhập vượt 50% tổng đã ghi, **và** vượt một số view tuyệt đối (mặc định 5.000, cấu hình được). Tính trên tổng phần tăng của lượt nhập, không theo từng ngày | Đề xuất (theo review 15/12) |
-| Màn duyệt | Danh sách lượt chờ duyệt: video, số nhập, số bằng chữ, giờ đọc, ảnh, tổng đã ghi, phần tăng, các ngày sẽ ghi, hạn SLA. Người duyệt đối chiếu giờ đọc với giờ trên ảnh rồi Duyệt hoặc Từ chối kèm lý do. Quyền duyệt: quyền duyệt thưởng | Đề xuất |
-| Crawl thành công trước khi duyệt | Lượt nhập đang chờ duyệt **tự huỷ**: dữ liệu crawl thật được ưu tiên | Đề xuất |
 | Hoàn tác | Người có quyền duyệt thưởng hoàn tác được một lượt nhập theo mã truy vết, khi ngày được ghi chưa bị khoá đối soát. Hoàn tác trả số liệu, thưởng, mốc view về như trước lượt nhập | Theo review 15/12 |
-| Người nhập, người review, audit | Ban đầu có hai vai trò: **người nhập** và **người review**. Lượt nhập dưới ngưỡng duyệt được ghi ngay để kịp SLA; người review xem lại các lượt nhập trong ngày, đối chiếu ảnh với số, đánh dấu Đúng hoặc Sai. Cuối ngày một người **audit ngẫu nhiên 20%** lượt nhập. Tỉ lệ sai trong tháng trên 5% thì rà lại toàn bộ quy tắc và cải tiến công cụ; dưới 5% thì chấp nhận rủi ro | Theo họp 14/12 (chưa chốt triển khai, xem Câu hỏi mở Q5) |
-| Đối soát | Mỗi bản ghi view mang nguồn "Crawl" hoặc "Nhập tay", kèm người nhập, người duyệt và ảnh. Báo cáo đối soát lọc riêng được view nhập tay | Đề xuất |
+| Người nhập, người review, audit | Ban đầu có hai vai trò: **người nhập** và **người review**. Mọi lượt nhập được ghi ngay để kịp SLA; người review xem lại các lượt nhập trong ngày, đối chiếu ảnh với số, đánh dấu Đúng hoặc Sai. Cuối ngày một người **audit ngẫu nhiên 20%** lượt nhập. Tỉ lệ sai trong tháng trên 5% thì rà lại toàn bộ quy tắc và cải tiến công cụ; dưới 5% thì chấp nhận rủi ro | Theo họp 14/12 (chưa chốt triển khai, xem Câu hỏi mở Q4) |
+| Đối soát | Mỗi bản ghi view mang nguồn "Crawl" hoặc "Nhập tay", kèm người nhập, người review và ảnh. Báo cáo đối soát lọc riêng được view nhập tay | Đề xuất |
 | OCR | Nhận diện số view trên ảnh để đối chiếu và cảnh báo sai lệch. Có thể tự làm dịch vụ OCR riêng; có chi phí, tính cho AccessTrade như một tính năng tạo giá trị | P2 (họp 14/12) |
 
 ## Các quy tắc khác
@@ -376,7 +373,7 @@ Các ví dụ dùng tháng 12/2026.
 | --- | --- | --- |
 | Video bị xoá | Giữ như hiện nay. TikTok không tìm thấy 3 lần thì ngừng crawl, video × ngày hiện ở màn 3 với lý do "Không tìm thấy video". Đủ 6 lần thì hệ thống gắn tag "khong quet duoc video", không tự từ chối. Vận hành mở link, xác nhận, từ chối bài bằng thao tác có sẵn. Khi từ chối: thưởng chờ và chờ duyệt chuyển "Bị từ chối"; thưởng đã chi không thu hồi; view đã ghi giữ nguyên | Đã chốt (PO 14/12) |
 | Lỗi do dữ liệu creator | Khi xử lý, vận hành chọn loại: **Link riêng tư**, **Link không tồn tại** (gồm video đã xoá), **Link sai**. Ba loại này gắn "Lỗi dữ liệu creator", không tính vào SOW của crawl service: không tính vào % cập nhật 24 giờ, tỉ lệ lỗi của đợt và các chỉ số chất lượng crawl | Theo email chị Vui (plan tháng 12) |
-| Loại lỗi và trạng thái xử lý | Lưu thành **trường riêng của màn Theo dõi crawl**, có lịch sử thay đổi. Không dùng tag cảnh báo có sẵn của bài đăng (ai cũng gắn/bỏ tay được và không lưu lịch sử). Loại lỗi: Lỗi crawl hoặc Lỗi dữ liệu creator. Trạng thái: Chưa xử lý, Đang xử lý, Chờ duyệt, Đã xử lý, Bỏ qua, Tự đóng; kèm cờ "Quá hạn" | Theo review 15/12 |
+| Loại lỗi và trạng thái xử lý | Lưu thành **trường riêng của màn Theo dõi crawl**, có lịch sử thay đổi. Không dùng tag cảnh báo có sẵn của bài đăng (ai cũng gắn/bỏ tay được và không lưu lịch sử). Loại lỗi: Lỗi crawl hoặc Lỗi dữ liệu creator. Trạng thái: Chưa xử lý, Đang xử lý, Đã xử lý, Bỏ qua, Tự đóng; kèm cờ "Quá hạn" | Theo review 15/12 |
 | Token TikTok hết hạn | Dùng cờ hết hạn token có sẵn. Khi cờ bật, hệ thống gửi **một thông báo trong creator-app** (chuông thông báo có sẵn, bấm vào mở trang Quản lý tài khoản có nút Kết nối lại), mỗi lần hết hạn gửi một lần. Không email, không nhắc lặp. Trong lúc chờ, video hiện ở màn 3 mỗi ngày và vận hành nhập tay | Đã chốt (PO 14/12, họp 14/12) |
 | Crawl lại | Ở màn 3, vận hành bấm Crawl lại một video hoặc nhiều video đã chọn của event đang chạy. Gọi crawl ngay; kết quả được ghi ở lượt xử lý kế tiếp (phút 50), vào ngày gửi request. Event đã kết thúc thì khoá. Không có nút Crawl lại cả event × nguồn: lỗi hàng loạt báo kỹ thuật | Đề xuất |
 | Event kết thúc | Dừng crawl đúng ngày kết thúc. Ngày kết thúc được xét như mọi ngày: chỉ vào màn 3 khi cả ngày chưa có view. View sau lượt crawl thành công cuối của ngày kết thúc không được tính | Đã chốt (PO 11/12 và 14/12) |
@@ -389,7 +386,7 @@ Các ví dụ dùng tháng 12/2026.
 | Đợt | Vận hành nhận được | Việc phía kỹ thuật |
 | --- | --- | --- |
 | **P0a – Phát hiện** | Màn Thống kê, màn Danh sách request, màn Video chưa có view (chưa có nhập tay); Crawl lại; chọn loại lỗi và trạng thái; thông báo creator khi hết token | Bản ghi theo từng đợt chạy crawl; ghi trạng thái từng lượt crawl; xác định video × ngày chưa có view và hạn SLA; trường loại lỗi và trạng thái riêng có lịch sử; che API key và token khi hiện request; đặt thời gian chờ tối đa cho job |
-| **P0b – Nhập tay** | Nhập view tay (event đang chạy và đã hết hạn, mọi nguồn), xem trước, số bằng chữ, ảnh bắt buộc, duyệt theo ngưỡng kép, hoàn tác, lịch sử nhập | Nhập tay qua đường `backfill-daily-view` cho một video (nội suy tới ngày đọc, chỉ ghi ngày trong event); khoá theo đối soát mọi trạng thái trừ Từ chối; kiểm lại lúc lưu; chặn kết quả trễ cho ngày đã nhập tay; không ghi phần chênh âm khi crawl thấp hơn số nhập tay; chặn Cập nhật thông số cho event đã hết hạn; hoàn tác theo mã truy vết |
+| **P0b – Nhập tay** | Nhập view tay (event đang chạy và đã hết hạn, mọi nguồn), xem trước, số bằng chữ, ảnh bắt buộc, hoàn tác, lịch sử nhập | Nhập tay qua đường `backfill-daily-view` cho một video (nội suy tới ngày đọc, chỉ ghi ngày trong event); khoá theo đối soát mọi trạng thái trừ Từ chối; kiểm lại lúc lưu; chặn kết quả trễ cho ngày đã nhập tay; không ghi phần chênh âm khi crawl thấp hơn số nhập tay; chặn Cập nhật thông số cho event đã hết hạn; hoàn tác theo mã truy vết |
 | **P0c – Báo cáo** (phạm vi mới) | Email báo cáo ngày, tuần, tháng | Job gửi email; cần AccessTrade cấp mã template |
 | P1 – Tự phục hồi | Ít dòng phải xử lý tay hơn | Dọn kết quả treo; tự gửi lại với khoảng cách dài hơn khi bị giới hạn tần suất (không trùng đợt sau) |
 | P2 – Cải thiện | OCR đối chiếu số trên ảnh; lý do "View giảm"; công cụ điều chỉnh khi đối soát | Giữ log 90 ngày |
@@ -414,7 +411,7 @@ Ngoài phạm vi:
    - View thật bằng 0: Bỏ qua, ghi chú.
    - Token TikTok hết hạn: nhập tay như bình thường; creator đã được thông báo trên web.
    - Muốn thử crawl lại trước (event đang chạy, còn xa hạn SLA): bấm Crawl lại, xem lại sau lượt xử lý kế tiếp.
-4. Người duyệt: xử lý màn duyệt trước hạn SLA của dòng tương ứng. Kiểm ngẫu nhiên các lượt nhập.
+4. Người review: xem lại các lượt nhập trong ngày. Kiểm ngẫu nhiên các lượt nhập.
 5. Trước khi kế toán lấy danh sách đối soát: lọc theo event và kỳ, bảo đảm không còn dòng chưa xử lý.
 
 ## Tiêu chí nghiệm thu
@@ -453,10 +450,6 @@ Ngoài phạm vi:
 | AC23 | Video đã ghi tổng 1.000 | Nhập 900 | Không lưu được |
 | AC24 | Form nhập 1234567 | | Form hiện "một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy" |
 | AC25 | Nhập không đính ảnh | Lưu | Không lưu được |
-| AC26 | Tổng đã ghi 10.000 | Nhập 16.000 (tăng 60%, 6.000 view) | Chờ duyệt; chưa ghi view và thưởng |
-| AC27 | Tổng đã ghi 1.000 | Nhập 1.600 (tăng 60%, 600 view) | Ghi ngay, không cần duyệt (chưa vượt ngưỡng tuyệt đối) |
-| AC28 | Lượt nhập đang chờ duyệt | Crawl thành công trước khi duyệt | Lượt nhập tự huỷ, ghi theo crawl |
-| AC29 | Có bản đối soát ở trạng thái Chờ chứa ngày 05/12 của event | Lưu lượt nhập cho 05/12 | Không lưu được, báo ngày đã khoá đối soát; dòng tự đóng |
 | AC30 | Mở form lúc chưa có đối soát; trước khi lưu kế toán lấy danh sách đối soát chứa ngày đó | Bấm lưu | Không lưu được |
 | AC31 | Bản đối soát chứa ngày 05/12 bị Từ chối | Nhập cho 05/12 | Lưu được |
 | AC32 | Lượt nhập đã ghi, ngày chưa bị khoá | Người có quyền duyệt thưởng bấm Hoàn tác | Số liệu, thưởng, mốc view về như trước lượt nhập; lịch sử ghi người hoàn tác |
@@ -464,7 +457,7 @@ Ngoài phạm vi:
 | AC34 | Mission đã hết hạn, video thiếu view một ngày | Nhập tay | Số liệu ngày cập nhật; thưởng mission không đổi |
 | AC35 | Ngân sách event đã hết | Nhập tay làm phát sinh thưởng | Thưởng sinh theo cơ chế vượt ngân sách có sẵn, không chi |
 | AC36 | Nhân viên không có quyền "Nhập view tay" | Mở màn 3 | Không thấy nút Nhập view tay |
-| AC37 | Có lượt nhập bất kỳ | Mở tab Lịch sử nhập tay | Thấy người nhập, giờ nhập, số nhập, giờ đọc, ảnh, người duyệt, các ngày được ghi và số từng ngày |
+| AC37 | Có lượt nhập bất kỳ | Mở tab Lịch sử nhập tay | Thấy người nhập, giờ nhập, số nhập, giờ đọc, ảnh, người review, các ngày được ghi và số từng ngày |
 
 **Báo cáo** (P0c)
 
@@ -490,7 +483,7 @@ Ngoài phạm vi:
 
 | Rủi ro | Ảnh hưởng | Cách giảm |
 | --- | --- | --- |
-| Số nhập tay sai hoặc cao hơn thực tế | Trả thưởng sai; lượt crawl sau thấp hơn | Ảnh bắt buộc, số bằng chữ, ngưỡng duyệt kép, audit 20%, hoàn tác trước khoá đối soát. Sai đã chi thì vận hành chịu, không migration |
+| Số nhập tay sai hoặc cao hơn thực tế | Trả thưởng sai; lượt crawl sau thấp hơn | Ảnh bắt buộc, số bằng chữ, người review, audit 20%, hoàn tác trước khoá đối soát. Sai đã chi thì vận hành chịu, không migration |
 | Facebook hiện số view làm tròn (ví dụ 1,2K) | Không đọc được số chính xác | Nhập theo số hiện; ghi chú làm tròn; người review chấp nhận sai số do làm tròn |
 | Nội suy theo ngày không khớp view thật từng ngày | Số từng ngày là ước lượng | Chấp nhận, cùng công thức với backfill; tổng luôn đúng tới ngày đọc |
 | P0 lớn | Ra mắt chậm | Tách P0a / P0b / P0c; P0a không đụng tiền nên làm trước |
@@ -503,13 +496,12 @@ Ngoài phạm vi:
 | Q1 | Số nhập thấp hơn số đang có: chặn (đề xuất) hay cho phép? | Họp 14/12 chưa kết luận |
 | Q2 | Ngày nằm giữa bị khoá đối soát: phần view của ngày đó bỏ (đề xuất) hay trả bù ở kỳ sau? | Cần PO chốt |
 | Q3 | View nhập tay có tính mốc thưởng không, hay thêm cờ cho từng lượt nhập? | Họp 14/12 chưa chốt |
-| Q4 | Ngưỡng duyệt kép: 50% là con số tạm đặt (họp 14/12); ngưỡng tuyệt đối 5.000 view hay theo số tiền thưởng? | Cần PO chốt |
-| Q5 | Cơ chế review: audit 20% cuối ngày và ngưỡng sai 5% có áp dụng không? | Họp 14/12 chưa chốt |
-| Q6 | Kênh báo cho vận hành? Họp 14/12 nghiêng về: vận hành tự vào màn hình xem, không cần đẩy thông báo. Báo cáo email theo email chị Vui là phạm vi mới (P0c) | Họp 14/12 chưa chốt |
+| Q4 | Cơ chế review: audit 20% cuối ngày và ngưỡng sai 5% có áp dụng không? | Họp 14/12 chưa chốt |
+| Q5 | Kênh báo cho vận hành? Họp 14/12 nghiêng về: vận hành tự vào màn hình xem, không cần đẩy thông báo. Báo cáo email theo email chị Vui là phạm vi mới (P0c) | Họp 14/12 chưa chốt |
 
 ### Bước tiếp theo
 
-- [ ] PO, vận hành, kế toán trả lời Q1–Q6.
+- [ ] PO trả lời Q1–Q5.
 - [ ] Định cập nhật tech spec theo PRD 2.0.
 - [ ] Ước lượng công P0a, P0b, P0c.
 - [ ] QC lập checklist từ mục Tiêu chí nghiệm thu, gồm ca thật AC12.
@@ -536,3 +528,4 @@ Ngoài phạm vi:
 | 2.0 | 15/12/2026 | Viết lại theo họp 14/12 và review của anh Vĩnh 15/12. Tách 3 màn: Thống kê, Danh sách request, Video chưa có view trong ngày (video × ngày thiếu, xếp theo SLA). Thêm rule vào/rời, cách tính SLA theo nguồn và timeline chứng minh (nguồn sớm, nguồn muộn, lỗi nhiều ngày, ngày kết thúc, cuối tuần, đối soát). Nhập tay cho cả event đang chạy. Thay chia đều bằng nội suy tới ngày đọc (công thức backfill). Khoá theo đối soát mọi trạng thái trừ Từ chối. Crawl thấp hơn số nhập tay thì không ghi phần chênh âm. Ngưỡng duyệt kép, màn duyệt, hoàn tác, số bằng chữ, lịch sử nhập. Dùng cơ chế vượt ngân sách có sẵn. Loại lỗi và trạng thái lưu thành trường riêng. Lỗi hàng loạt do kỹ thuật bù. Tách P0a / P0b / P0c. AC1–AC39 |
 | 2.1 | 15/12/2026 | Đối chiếu transcript đầy đủ họp 14/12: thêm xếp theo lần có view gần nhất và tô màu video lâu chưa có view; ghi rõ hệ thống chỉ hiện và chừa chỗ nhập, lỡ ngày là trách nhiệm vận hành; vai trò người nhập, người review, audit 20%, ngưỡng sai 5%; nhập cao hơn thực tế thì ngày sau không phát sinh thêm view; 50% là số tạm đặt; kênh báo vận hành nghiêng về tự vào màn hình; OCR có chi phí. Thêm luật hiện tại: kết quả cũ về sau kết quả mới chưa được bỏ qua (đã kiểm code 15/12) |
 | 2.2 | 15/12/2026 | Bỏ các giả định về vận hành (giờ làm việc, trực cuối tuần, lễ, lịch lấy danh sách đối soát của kế toán): vận hành tự sắp xếp. Hạn SLA = giờ gửi đợt crawl đầu tiên của ngày D+1; ngày kết thúc event thì hạn là trước khi lấy danh sách đối soát. Bỏ timeline cuối tuần, bỏ 3 câu hỏi mở liên quan |
+| 2.3 | 15/12/2026 | Bỏ ngưỡng duyệt 50% và cơ chế duyệt trước khi ghi (màn duyệt, trạng thái Chờ duyệt, tự huỷ khi crawl về trước, AC26–AC28, câu hỏi về ngưỡng). Mọi lượt nhập ghi ngay; kiểm soát bằng ảnh, số bằng chữ, người review, audit và hoàn tác |
