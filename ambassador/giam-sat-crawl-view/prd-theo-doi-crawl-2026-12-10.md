@@ -3,25 +3,30 @@
 | Mục | Nội dung |
 | --- | --- |
 | Dự án | Ambassador – admin |
-| Ngày | 10/12/2026 (cập nhật 14/12/2026) |
-| Phiên bản | 1.6 |
-| Trạng thái | Nháp, chờ review |
+| Ngày | 10/12/2026 (cập nhật 15/12/2026) |
+| Phiên bản | 2.0 |
+| Trạng thái | Đang review vòng 2 |
 | Người viết | DISO |
-| Người review | Huyền (PO) |
+| Người review | Anh Vĩnh (AccessTrade), Định (DISO) |
+| Người chốt quy tắc | Huyền (PO) |
 
 ## Tóm tắt
 
-Ambassador cần một màn hình **Theo dõi crawl** trong admin. Màn hình này giúp đội vận hành biết ngay video nào không lấy được view và vì sao, để xử lý trước khi chiến dịch kết thúc hoặc chốt kỳ đối soát. Hiện nay crawl lỗi thì không ai biết. Khi đã lỡ ngày thì cũng không có công cụ trên admin để lấy lại số đúng ngày.
+Ambassador cần bộ màn hình **Theo dõi crawl** trong admin. Mục tiêu là **bổ sung view liên tục cho video trong suốt thời gian event**: video nào trong ngày chưa lấy được view thì vận hành biết ngay và nhập tay kịp, không để lỡ ngày nào, không chờ event kết thúc.
 
 | Mục | Nội dung |
 | --- | --- |
-| Vấn đề | Lỗi crawl không có cảnh báo. View của ngày bị lỡ dồn vào ngày crawl lại. Ngày cuối của chiến dịch thiếu số thì không ai bù |
-| Mục tiêu | Hệ thống **tự phát hiện** video thiếu số liệu, không chờ creator hay vận hành tự thấy (chốt trong họp 10/12/2026) |
+| Vấn đề | Lỗi crawl không có cảnh báo. Ngày không lấy được view thì view dồn sang ngày crawl lại, làm lệch số liệu theo ngày mà ADV dùng để theo dõi chất lượng video và sức khoẻ event. Ngày cuối event thiếu số thì không ai bù; muốn sửa phải nhờ dev chạy migration |
+| Mục tiêu | Hệ thống **tự phát hiện** video chưa có view trong ngày. Vận hành nhập tay kịp trong hạn SLA, **không lỡ ngày nào; trường hợp xấu nhất chỉ lỡ 1 ngày** |
 | Người dùng chính | Đội vận hành (admin), theo phạm vi ADV mình phụ trách |
-| Cách làm | Vận hành kiểm tra một danh sách "cần xử lý" vào **13:00 mỗi ngày**. Chiến dịch đang chạy thì crawl lại. Chiến dịch đã hết hạn thì nhập view tay cho ngày thiếu. Xử lý xong thì video rời danh sách |
-| Đo thành công | Sự cố hàng loạt hiện trên màn hình trong 2 giờ. Video thiếu số được phát hiện trước 13:00 hôm sau và được xử lý trước hạn. Ít nhất 98% video đang theo dõi có lần crawl thành công trong 24 giờ |
+| Cách làm | Ba màn: **Thống kê** (crawl có khoẻ không), **Danh sách request** (xem từng request và kết quả, chỉ để xem), **Video chưa có view trong ngày** (việc vận hành phải làm, xếp theo SLA). Lỗi hàng loạt cả một nguồn thì vận hành báo kỹ thuật, kỹ thuật bù bằng công cụ có sẵn |
+| Đo thành công | Sự cố hàng loạt hiện trên màn hình trong 2 giờ. 100% dòng ở màn Video chưa có view được xử lý trong hạn SLA. Ít nhất 98% video đang theo dõi có lần crawl thành công trong 24 giờ |
 
-Tài liệu dựa trên [phân tích crawl view của anh Vĩnh (27/11/2026)](https://github.com/viewboost/accesstrade-docs/blob/main/ambassador/giam-sat-crawl-view/phan-tich-crawl-view-2026-11-27.md), [meeting "Rà soát cào dữ liệu video" (10/12/2026)](https://diso.doraverse.com/meetings/shared/VViWobyM) và review của dev trên PR #47 (11/12 và 14/12).
+Tài liệu dựa trên:
+- [phân tích crawl view của anh Vĩnh (27/11/2026)](https://github.com/viewboost/accesstrade-docs/blob/main/ambassador/giam-sat-crawl-view/phan-tich-crawl-view-2026-11-27.md);
+- [meeting "Rà soát cào dữ liệu video" (10/12/2026)](https://diso.doraverse.com/meetings/shared/VViWobyM);
+- [meeting "Rà soát luồng cào view, nhập thủ công và chuẩn bị phát hành" (14/12/2026)](https://diso.doraverse.com/meetings/shared/1Y861IyD);
+- review trên PR #47: Định (11/12, 14/12), anh Vĩnh (15/12: review PRD 1.6, review tech spec 1.5, yêu cầu cấu trúc màn hình và SLA).
 
 ### Thuật ngữ
 
@@ -31,43 +36,47 @@ Tài liệu dựa trên [phân tích crawl view của anh Vĩnh (27/11/2026)](ht
 | Event | Chiến dịch |
 | Mission | Nhiệm vụ có crawl view. Trong tài liệu này, mission được xử lý giống event, trừ phần thưởng (xem quy tắc Mission) |
 | Nguồn | Nền tảng: TikTok, YouTube, Facebook… |
-| Ngày ghi số | Ngày theo lịch (00:00–24:00, giờ Việt Nam) mà view được ghi vào. Hệ thống lấy theo **ngày gửi yêu cầu crawl**, không theo giờ kết quả trả về. Ví dụ: đợt crawl 23:30 ngày 05/12 có kết quả lúc 00:50 ngày 06/12 thì view vẫn ghi vào ngày 05/12 |
-| Có số | Video có ít nhất một lần crawl thành công (trả về số view) trong ngày ghi số. View không tăng vẫn tính là có số |
+| Request | Một lần hệ thống gửi yêu cầu crawl sang nhà cung cấp. Một request gồm nhiều link; kết quả về riêng cho từng link (callback) |
+| Lượt crawl | Kết quả crawl của một video trong một request. Mỗi video có 2–5 lượt crawl mỗi ngày |
+| Ngày ghi số | Ngày theo lịch (00:00–24:00, giờ Việt Nam) mà view được ghi vào. Hệ thống lấy theo **ngày gửi request**, không theo giờ kết quả trả về |
+| Có view trong ngày | Video có ít nhất một lượt crawl thành công (trả về số view) trong ngày ghi số, hoặc đã được nhập tay cho ngày đó. View không tăng vẫn tính là có view |
 | Video đang theo dõi | Video chưa bị từ chối, thuộc event/mission đang chạy, nguồn có tự crawl (không gồm Instagram, Shopee). Riêng TikTok: chưa bị "không tìm thấy" từ 3 lần trở lên |
+| Ngày có số cuối (L) | Ngày gần nhất của video có view ghi nhận, từ crawl hoặc nhập tay |
+| Thời điểm đóng của ngày D | Thời điểm sau đó ngày D **không nhập tay được nữa**: lượt crawl thành công đầu tiên sau ngày D (view đã dồn vào ngày đó), hoặc ngày D bị khoá đối soát, hoặc ngày D đã quá 30 ngày |
+| Hạn SLA | Thời điểm vận hành phải xử lý xong một dòng ở màn Video chưa có view. Luôn trước thời điểm đóng. Cách tính ở mục SLA |
+| Giờ làm việc của vận hành | Giả định 08:00–17:30, thứ Hai tới thứ Sáu. Cuối tuần và ngày lễ xem mục SLA |
+| Ngày bị khoá đối soát | Ngày D của event X bị khoá khi có bản đối soát chứa event X và khoảng thời gian chứa D, ở **mọi trạng thái trừ "Từ chối"** (gồm đang chờ, đang chạy, hoàn thành) |
 | Event đã hết hạn | Event/mission đã qua ngày kết thúc, hệ thống đã ngừng crawl |
-| Kỳ đối soát đã chốt | Kỳ đối soát ở trạng thái **Hoàn thành** |
 
 ### Trạng thái các quyết định
 
-Họp 10/12 chỉ chốt ba điều: hệ thống tự phát hiện, vận hành kiểm tra vào một giờ cố định mỗi ngày, và mốc kiểm tra sau 12 giờ trưa. Các điểm còn lại trong biên bản (thưởng và đối soát khi nhập tay, ảnh bằng chứng, nút thử lại, video bị xoá) là chưa chốt.
+Họp 10/12 chốt ba điều: hệ thống tự phát hiện, vận hành kiểm tra theo giờ cố định, mốc kiểm tra sau 12 giờ trưa.
 
-PO đã chốt thêm như sau.
+Họp 14/12 thống nhất:
+- Nhập tay là công cụ theo dõi và bổ sung **video thiếu view theo ngày**, không chỉ chờ hết event. ADV cần số view hằng ngày để theo dõi chất lượng video và sức khoẻ event, không chỉ để tính thưởng.
+- Nhập tay chỉ xử lý video crawl lỗi, không thay hệ thống crawl. Lỗi crawl phải báo nhà cung cấp sửa trước; vận hành nhập tay khi chưa sửa kịp.
+- Ảnh chụp màn hình là bằng chứng bắt buộc. Form nhập hiện thêm số bằng chữ để người nhập kiểm tra lại. Có màn xem lịch sử nhập (người nhập, lượt nhập, ảnh). OCR để cải thiện sau.
+- Thông báo cho creator: chỉ gửi trên web.
+- Việc support và migration là task có tính phí, không mặc định xử lý tay miễn phí.
+- Còn mở: ngưỡng thiếu view để đưa video vào danh sách, quy tắc chấp nhận số nhập thấp hơn số đang có, cơ chế review và tỉ lệ audit, kênh báo cho vận hành.
 
-Ngày 11/12:
-- Nhập view tay là tính năng mới cho vận hành.
-- Chấp nhận view dồn, nhưng ngày đã nhập tay thì không bị cộng dồn lại.
-- Khi bài bị từ chối, thưởng chưa chi bị huỷ.
-- Event kết thúc thì dừng crawl.
+PO đã chốt và vẫn giữ:
+- 11/12: nhập view tay là tính năng mới cho vận hành; chấp nhận view dồn khi không nhập tay; từ chối bài thì huỷ thưởng chưa chi; event kết thúc thì dừng crawl, không crawl thêm.
+- 14/12: video bị xoá giữ như hiện nay (hệ thống gắn tag, vận hành tự từ chối); bỏ kiểm riêng đợt crawl cuối của ngày kết thúc; quá hạn thì không tự rời danh sách; nhắc creator khi token hết hạn chỉ bằng thông báo web.
+- 14/12, ghi chú của PO trên PR: vận hành nhập số cao hơn thực tế làm sai thưởng thì vận hành chịu trách nhiệm, phía product không chạy migration.
 
-Ngày 14/12:
-- Video bị xoá: giữ như hiện nay. Hệ thống gắn tag, vận hành tự từ chối.
-- Nhập view tay **chỉ áp dụng cho content thuộc event đã hết hạn**.
-- Bỏ kiểm riêng đợt crawl cuối của ngày kết thúc: ngày kết thúc chỉ vào danh sách khi cả ngày không có lần crawl thành công, giống mọi ngày khác.
-- Nhập một tổng cho nhiều ngày thiếu thì hệ thống chia đều phần tăng cho các ngày, dư lẻ dồn vào ngày cuối.
-- Quá hạn xử lý thì video không tự rời danh sách mà gắn cờ "Quá hạn".
-- Kỳ đối soát đã chốt là kỳ ở trạng thái **Hoàn thành**.
-- Nhắc creator khi token TikTok hết hạn: làm trong đợt này, chỉ gửi thông báo trên web, không gửi email.
+PO đổi lại ngày 15/12, theo review của anh Vĩnh:
+- Bỏ "nhập tay chỉ cho event đã hết hạn". **Nhập tay được cho cả event đang chạy**.
+- Bỏ "chia đều". Nhập một tổng cho nhiều ngày thì hệ thống **nội suy theo ngày tới ngày đọc số**, cùng công thức với `backfill-daily-view`; chỉ ghi các ngày trong event.
+- Bỏ "khoá đối soát khi Hoàn thành". Khoá ngay khi có bản đối soát chứa ngày đó ở mọi trạng thái trừ Từ chối.
+- Tách màn hình thành 3 màn; màn việc của vận hành là "Video chưa có view trong ngày", xếp theo SLA.
+- Lỗi hàng loạt không làm công cụ nhập hàng loạt cho vận hành; kỹ thuật bù bằng `backfill-daily-view`.
 
-Email chị Vui về plan tháng 12:
-- Lỗi do dữ liệu của creator (link riêng tư, link không tồn tại, link sai…) **không tính vào phạm vi công việc (SOW) của crawl service**.
-- Gửi báo cáo chỉ số theo ngày, tuần, tháng qua email cho operation@interspace.vn, để nhận diện bất thường và biết tình trạng xử lý theo tag.
-- Sau 1 tháng vận hành, vận hành (Ngân) gửi đánh giá.
-
-Mỗi quy tắc trong tài liệu ghi rõ **Đã chốt** hay **Đề xuất**. Quy tắc "Đề xuất" là cách làm mặc định, ai muốn khác thì góp ý khi review. Câu hỏi chưa có câu trả lời nằm ở mục Câu hỏi mở.
+Mỗi quy tắc trong tài liệu ghi rõ **Đã chốt**, **Theo họp 14/12**, **Theo review 15/12** hay **Đề xuất**. "Đề xuất" là cách làm mặc định, ai muốn khác thì góp ý khi review.
 
 ## Crawl view hiện nay chạy thế nào
 
-Hệ thống chỉ crawl cho event/mission đang chạy, tự động 2 lần mỗi ngày cho mỗi nguồn, cách nhau 12 tiếng. Vào phút 50 mỗi giờ, hệ thống xử lý các kết quả đã trả về. View được ghi vào ngày gửi yêu cầu, sau đó hệ thống tính lại số liệu ngày, thưởng và mốc view.
+Hệ thống chỉ crawl cho event/mission đang chạy, tự động 2 lần mỗi ngày cho mỗi nguồn, cách nhau 12 tiếng. Vào phút 50 mỗi giờ, hệ thống xử lý các kết quả đã trả về. View được ghi vào ngày gửi request, sau đó hệ thống tính lại số liệu ngày, thưởng và mốc view.
 
 | Giờ crawl (2 đợt/ngày) | Nguồn |
 | --- | --- |
@@ -79,279 +88,409 @@ Hệ thống chỉ crawl cho event/mission đang chạy, tự động 2 lần m�
 | 11:30 và 23:30 | TikTok còn lại |
 | Không tự crawl | Instagram, Shopee: chỉ nhập view tay |
 
-Khi lỗi mạng, bị giới hạn tốc độ hoặc nhà cung cấp lỗi tạm thời, hệ thống gửi lại tối đa 3 lần, cách nhau 5 phút.
+Hệ thống chỉ gửi lại khi **gửi request sang nhà cung cấp không thành công** (lỗi mạng, giới hạn tần suất, lỗi máy chủ): tối đa 3 lần, cách nhau 5 phút. Request đã gửi thành công thì chỉ chờ callback, không gửi lại (họp 14/12).
 
 ### Các luật đang chạy mà tính năng này phải tính tới
 
 | Luật hiện tại | Ảnh hưởng tới tính năng |
 | --- | --- |
-| Hệ thống chỉ phân biệt được các loại kết quả sau: hết hạn token, không tìm thấy video, view 0 hoặc trống, mã lỗi khác, và lỗi mạng hoặc giới hạn tốc độ sau khi đã gửi lại hết lượt. Hệ thống **không phân biệt được** video bị xoá với link bị chặn | Danh sách chỉ có lý do "Không tìm thấy video". Vận hành mở link rồi chọn loại khi xử lý |
-| Video TikTok không tìm thấy 3 lần thì ngừng crawl. Sau đó hệ thống kiểm lại 3 giờ một lần. Đủ 6 lần thì job 04:30 **chỉ gắn tag "khong quet duoc video"**, không tự từ chối bài | Bài không tự bị từ chối. Vận hành xác nhận rồi từ chối bằng thao tác có sẵn. Xem quy tắc Video bị xoá |
-| Khi từ chối bài, thưởng chưa chi (trạng thái chờ hoặc chờ duyệt) chuyển "Bị từ chối", số liệu ngày chưa chi cũng chuyển theo. Thưởng đã chi giữ nguyên | Tính năng dùng lại đúng hành vi này, không làm mới |
-| Bài bị gỡ hashtag được phát hiện lúc crawl và **tự bị từ chối** | Không phải lỗi crawl, bài không vào danh sách cần xử lý |
-| Hệ thống đánh dấu creator TikTok "hết hạn token" khi làm mới token thất bại 2 lần trong 24 giờ. App creator đã hiện nhãn "hết hạn". Trong lúc bị đánh dấu, video của creator đó không được crawl | Tính năng dùng lại cờ này. Thêm thông báo trên web nhắc creator kết nối lại. Xem quy tắc Token TikTok hết hạn |
-| Có hai công cụ tay. **Cập nhật thông số**: nhập tổng view, ghi như một lần crawl, chỉ cho Facebook, FB Reels, Instagram, Threads, Shopee. **Cộng trừ thủ công**: cộng hoặc trừ một lượng view, tính riêng, cộng chồng lên số crawl. Cả hai đều ghi vào hôm nay | View nhập tay của tính năng này theo kiểu **Cập nhật thông số**, không theo kiểu Cộng trừ thủ công |
-| Bản release có công cụ bù view theo ngày `backfill-daily-view` (AT PR #1543, 27/11). Dev chạy migration theo từng đợt lỗi: chạy thử, duyệt file CSV, áp dụng, có hoàn tác, cần quyền duyệt thưởng. Công cụ không bù ngày trống ở giữa và không áp dụng cho mission | Đây là cách chữa từng vụ, vận hành không tự dùng được. P0 làm **chức năng nhập view tay trên admin**. P2 chỉ làm giao diện trên công cụ backfill có sẵn |
-| Thưởng mốc view và số liệu ngày của event chỉ được tính lại cho hôm nay | Nhập cho ngày cũ phải tính lại ngày đó. Xem quy tắc Tính thưởng view nhập tay |
-| Chi tiết view theo ngày (flow) của ngày đã kiểm xong bị xoá sau 30 ngày, chỉ còn số tổng theo ngày | Chỉ cho nhập view trong vòng 30 ngày |
-| Thời gian lưu dữ liệu: lịch sử crawl theo video 3 ngày, log gửi yêu cầu 30 ngày, kết quả crawl trả về 3 tháng | P0 lấy kết quả trả về (3 tháng) làm lịch sử của video. P2 tăng thời gian lưu log lên 90 ngày |
+| Callback chỉ phân biệt được: hết hạn token, không tìm thấy video, view 0 hoặc trống, mã lỗi khác, và lỗi mạng hoặc giới hạn tần suất sau khi đã gửi lại hết lượt. **Không phân biệt được** video bị xoá với link bị chặn | Chỉ có lý do "Không tìm thấy video". Vận hành mở link rồi chọn loại khi xử lý |
+| Mỗi lượt crawl ghi phần chênh = view mới trừ tổng đã ghi, vào ngày gửi request. Hệ thống **không so** số mới với số đang có: số mới thấp hơn thì ghi phần chênh âm và đè tổng view của video xuống | Phải đổi cách xử lý khi lượt crawl về sau thấp hơn số đã nhập tay, và khi kết quả về trễ. Xem quy tắc Lượt crawl sau khi đã nhập tay |
+| Video TikTok không tìm thấy 3 lần thì ngừng crawl, sau đó kiểm lại 3 giờ một lần. Đủ 6 lần thì job 04:30 **chỉ gắn tag "khong quet duoc video"**, không tự từ chối bài | Vận hành xác nhận rồi từ chối bằng thao tác có sẵn. Xem quy tắc Video bị xoá |
+| Khi từ chối bài, thưởng chưa chi (chờ, chờ duyệt) chuyển "Bị từ chối", số liệu ngày chưa chi chuyển theo. Thưởng đã chi giữ nguyên | Dùng lại đúng hành vi này |
+| Bài bị gỡ hashtag được phát hiện lúc crawl và **tự bị từ chối** | Không phải lỗi crawl, không vào danh sách |
+| Creator TikTok bị đánh dấu "hết hạn token" khi làm mới token thất bại 2 lần trong 24 giờ. App creator đã hiện nhãn "hết hạn". Khi bị đánh dấu, video của creator đó không được crawl | Dùng lại cờ này. Thêm thông báo web nhắc creator kết nối lại |
+| Có hai công cụ tay. **Cập nhật thông số** (add-statistic): nhập tổng view, ghi như một lượt crawl vào hôm nay, chỉ cho Facebook, FB Reels, Instagram, Threads, Shopee, và **không chặn event đã hết hạn**. **Cộng trừ thủ công**: cộng hoặc trừ một lượng view, tính riêng, cộng chồng lên số crawl | Chặn Cập nhật thông số cho event đã hết hạn: nếu không, view sau event vẫn được ghi và video không nhập tay được nữa. Nhập tay của tính năng này theo kiểu tổng view, không theo kiểu Cộng trừ |
+| Bản release có `backfill-daily-view` (AT PR #1543, 27/11): xem trước, áp dụng, có hoàn tác, cần quyền duyệt thưởng. Công cụ nội suy tuyến tính từ ngày có số cuối tới ngày đọc, chỉ ghi tới ngày kết thúc; tính lại số liệu ngày D, mốc view; gắn mã truy vết để hoàn tác. Không bù ngày trống ở giữa, không áp dụng cho mission | **Nhập tay dùng lại đúng đường ghi số này cho một video.** Về sản phẩm là tính năng mới; về kỹ thuật là backfill cho một content. Lỗi hàng loạt thì kỹ thuật chạy backfill như hiện nay |
+| Khi ngân sách hết, hệ thống tự sinh thưởng vượt ngân sách (không chi); kế toán xem qua sheet "Vượt ngân sách" | Không cần cờ mới. Nhập tay đi cùng đường nên tự áp dụng |
+| Bản đối soát đi Chờ → Đang chạy → Hoàn thành. Danh sách mục được chụp lúc "Lấy danh sách". Lúc chạy, mục content có tổng thưởng chờ khác số đã chụp bị **từ chối cả mục** | Nhập tay sau khi lấy danh sách làm creator mất trọn khoản của video trong kỳ. Vì vậy khoá nhập tay từ khi có bản đối soát ở mọi trạng thái trừ Từ chối |
+| Chi tiết view theo ngày (flow) của ngày đã kiểm xong bị xoá sau 30 ngày | Chỉ cho nhập trong vòng 30 ngày |
+| Thời gian lưu: lịch sử crawl theo video 3 ngày, log gửi request 30 ngày, kết quả crawl trả về 3 tháng | Màn Danh sách request xem được 30 ngày request, 3 tháng kết quả. P2 tăng lưu log lên 90 ngày |
+| Cron crawl chỉ chạy ở instance chính; chưa có bản ghi theo từng đợt chạy | Cột "Đợt crawl gần nhất / Không chạy" ở màn Thống kê cần bản ghi đợt chạy mới (việc kỹ thuật P0a) |
 
 ### Điểm yếu, nhìn từ phía người vận hành
 
 | Vận hành đang gặp | Vì sao | Hậu quả |
 | --- | --- | --- |
-| Không biết crawl lỗi | Không có cảnh báo nào; lỗi chỉ nằm trong log kỹ thuật | Creator khiếu nại mới phát hiện, thường đã muộn |
-| Không biết video nào "lâu rồi chưa có view mới" | Không lưu thời điểm crawl cuối của từng video | Không có cách rà soát chủ động |
-| Video trả view 0 bị bỏ qua lặng lẽ | Hệ thống đánh lỗi rồi dừng, không báo ai | Video có view thật nhưng không được ghi |
-| Creator TikTok hết hạn token thì ngừng được crawl | Admin không có danh sách, creator chỉ thấy nhãn trong app | Creator mất view, mất thưởng mà vận hành không biết |
-| Video TikTok bị gắn tag "khong quet duoc video" | Không có màn nào gom các video này lại | Bài nằm đó, không ai xác nhận và từ chối |
+| Không biết crawl lỗi | Không có cảnh báo, lỗi chỉ nằm trong log kỹ thuật | Creator khiếu nại mới phát hiện, thường đã muộn |
+| Không biết video nào "lâu rồi chưa có view" | Không lưu thời điểm có view gần nhất của từng video | Không rà soát chủ động được |
+| Không phân biệt được lỗi nhà cung cấp với việc hệ thống không gửi request | Không có màn xem request và response | Báo sai bên, xử lý chậm |
+| Video trả view 0 bị bỏ qua lặng lẽ | Hệ thống đánh lỗi rồi dừng | Video có view thật nhưng không được ghi |
+| Creator TikTok hết hạn token thì ngừng được crawl | Admin không có danh sách | Creator mất view, mất thưởng |
 | Job crawl có thể đứng im cả đợt | Không giới hạn thời gian chờ, đợt sau tự bỏ qua | Cả nguồn mất số trong ngày |
-| Event kết thúc là ngừng crawl | Đúng thiết kế, nhưng không ai biết khi ngày kết thúc không crawl được lần nào | Ngày cuối thiếu số mà không ai bù |
-| Nhập view tay hay crawl lại đều ghi vào **hôm nay** | Công cụ hiện có không chọn được ngày | Event đã kết thúc thì không còn cách nào ghi đúng ngày; muốn sửa phải nhờ dev chạy migration |
-| Cập nhật thông số không hỗ trợ TikTok, YouTube, Facebook Post | Giới hạn của công cụ | Ba nguồn lớn nhất không có cách bù tay |
-
-Chi tiết kỹ thuật và vị trí trong code nằm ở [phân tích của anh Vĩnh](https://github.com/viewboost/accesstrade-docs/blob/main/ambassador/giam-sat-crawl-view/phan-tich-crawl-view-2026-11-27.md), mục 2.
+| Nhập view tay hay crawl lại đều ghi vào **hôm nay**, không chọn được ngày | Giới hạn công cụ | View dồn sai ngày; event đã kết thúc thì phải nhờ dev |
+| Cập nhật thông số không hỗ trợ TikTok, YouTube, Facebook Post | Giới hạn công cụ | Ba nguồn lớn nhất không có cách bù tay |
 
 ## Ai dùng và cần gì
 
-Người dùng chính là vận hành. Leader vận hành, kế toán đối soát và creator được lợi gián tiếp.
-
 | # | Vai trò | Tôi muốn | Để |
 | --- | --- | --- | --- |
-| US1 | Vận hành | Mở admin là thấy ngay có bao nhiêu cặp event × nguồn đang "Sự cố" | Không phải đợi creator khiếu nại mới biết |
-| US2 | Vận hành | Mỗi ngày lúc 13:00, mở một danh sách video cần xử lý, xếp theo hạn | Xử lý đủ trước khi event kết thúc hoặc chốt kỳ |
-| US3 | Vận hành | Biết lý do từng video bị lỗi (giới hạn tốc độ, view 0, không tìm thấy, hết token…) | Chọn đúng cách xử lý, không phải đoán |
-| US4 | Vận hành | Bấm "Crawl lại" cho một hoặc nhiều video của event đang chạy | Không phải nhờ dev chạy tay |
-| US5 | Vận hành | Với event đã hết hạn, nhập view tay **cho đúng ngày bị lỡ**, với mọi nguồn | Biểu đồ, thưởng mốc view và ngân sách tính đúng ngày mà không cần dev chạy migration |
-| US6 | Vận hành | Đánh dấu "Đã xử lý" hoặc "Bỏ qua" kèm ghi chú (và ảnh chụp nếu cần) | Có bằng chứng khi creator khiếu nại |
-| US7 | Leader vận hành | Xem ai xử lý gì, lúc nào, và thấy video nào đã quá hạn | Phân công và kiểm soát hạn xử lý |
-| US8 | Kế toán đối soát | Biết trước ngày chốt kỳ còn video nào thiếu số, và lọc riêng được view nhập tay | Không chốt kỳ trên số liệu thiếu hoặc chưa kiểm |
-| US9 | Creator | Được nhắc kết nối lại TikTok trên web khi token hết hạn | Không bị mất view, mất thưởng |
-| US10 | Đội vận hành, quản lý | Nhận email báo cáo chỉ số crawl theo ngày, tuần, tháng | Thấy bất thường và tình trạng xử lý mà không cần mở admin |
+| US1 | Vận hành | Mở admin là thấy ngay có bao nhiêu cặp event × nguồn đang "Sự cố" | Báo kỹ thuật sớm, không đợi creator khiếu nại |
+| US2 | Vận hành | Xem từng request gửi sang nhà cung cấp và kết quả của từng link | Biết lỗi do nhà cung cấp hay do hệ thống không gửi |
+| US3 | Vận hành | Có danh sách video chưa có view trong ngày, xếp theo hạn SLA | Nhập tay kịp, không lỡ ngày nào |
+| US4 | Vận hành | Nhập tổng view đọc được, kèm ảnh, cho video của event đang chạy hoặc đã hết hạn, mọi nguồn | Số liệu theo ngày đúng, thưởng và ngân sách tính đúng ngày, không cần dev chạy migration |
+| US5 | Người duyệt | Xem và duyệt các lượt nhập lớn, xem lịch sử nhập, hoàn tác lượt nhập sai | Kiểm soát sai số, sửa được khi nhập nhầm |
+| US6 | Leader vận hành | Thấy ai xử lý gì, video nào quá hạn SLA | Phân công và kiểm soát hạn |
+| US7 | Kế toán đối soát | Biết trước khi lấy danh sách đối soát còn video nào chưa xử lý; lọc riêng view nhập tay | Không chốt kỳ trên số liệu thiếu |
+| US8 | ADV | Có số view từng ngày đúng | Theo dõi chất lượng video và sức khoẻ event |
+| US9 | Creator | Được nhắc kết nối lại TikTok trên web khi token hết hạn | Không mất view, mất thưởng |
+| US10 | Đội vận hành, quản lý | Nhận báo cáo chỉ số crawl theo ngày, tuần, tháng | Thấy bất thường và tình trạng xử lý mà không cần mở admin |
 
 Vận hành chỉ thấy event của ADV mình được phân, giống các màn admin khác.
 
-## Màn Theo dõi crawl gồm những gì
+## Ba màn hình
 
-Màn hình có hai phần:
-- **Tổng quan** cho biết crawl đang khoẻ hay không.
-- **Danh sách cần xử lý** cho biết cụ thể video nào cần làm gì.
+| Màn | Mục đích | Thao tác |
+| --- | --- | --- |
+| **1. Thống kê** | Crawl có khoẻ không, theo event × nguồn | Bấm một dòng thì sang màn Danh sách request, lọc sẵn theo đợt đó |
+| **2. Danh sách request** | Xem hết mọi request, thành công lẫn lỗi, xem được request và response | Chỉ để xem, không có thao tác xử lý |
+| **3. Video chưa có view trong ngày** | Danh sách video vận hành phải nhập tay, xếp theo SLA | Nhập view tay, Crawl lại, chọn loại lỗi, Bỏ qua |
 
-Menu admin hiện số cặp event × nguồn đang "Sự cố", để vận hành thấy ngay khi đăng nhập.
+Một lượt crawl lỗi **chưa phải việc của vận hành**: mỗi video có 2–5 lượt crawl mỗi ngày, lỗi một lượt thì chưa cần nhập tay. Lượt lỗi chỉ hiện ở màn Thống kê và màn Danh sách request. Màn 3 chỉ chứa video **chưa có view trong ngày**. (Theo review 15/12)
 
-### Phần 1: Tổng quan
+Lỗi hàng loạt cả một nguồn (hàng trăm video cùng ngày) không có tính năng gom nhóm hay nhập tay hàng loạt cho vận hành. Vận hành báo kỹ thuật, kỹ thuật bù bằng `backfill-daily-view` như đã làm. (Theo review 15/12)
+
+Menu admin hiện số cặp event × nguồn đang "Sự cố" và số dòng ở màn 3 sắp tới hạn SLA.
+
+### Màn 1: Thống kê
 
 Mỗi dòng là một cặp event × nguồn đang chạy, ví dụ "Event Vietjet × TikTok".
 
 | Cột | Vận hành đọc thế nào |
 | --- | --- |
 | Đợt crawl gần nhất | Giờ bắt đầu và kết thúc. Quá giờ dự kiến 30 phút mà chưa chạy thì hiện "Không chạy" |
-| Đã gửi / thành công / lỗi | Số video trong đợt gần nhất |
-| Gửi lại hết lượt | Số video đã gửi lại 3 lần vẫn lỗi |
-| Đang chờ kết quả | Số video đã gửi nhưng chưa có kết quả, kèm thời gian chờ lâu nhất |
-| % cập nhật 24 giờ | Tỉ lệ video đang theo dõi có lần crawl thành công trong 24 giờ qua. Mục tiêu từ 98% trở lên. Không tính video có tag "Lỗi dữ liệu creator" |
-| Trạng thái | **Bình thường**, **Cần chú ý** hoặc **Sự cố**, theo ngưỡng ở mục Quy tắc nghiệp vụ |
+| Đã gửi / thành công / lỗi / đang chờ | Số link trong đợt gần nhất |
+| Gửi lại hết lượt | Số link đã gửi lại 3 lần vẫn không gửi được |
+| Chờ callback lâu nhất | Thời gian chờ lâu nhất của link chưa có kết quả |
+| % cập nhật 24 giờ | Tỉ lệ video đang theo dõi có lượt crawl thành công trong 24 giờ qua. Không tính video có tag "Lỗi dữ liệu creator". Mục tiêu từ 98% trở lên |
+| Video chưa có view hôm nay | Số dòng của cặp này ở màn 3 |
+| Trạng thái | **Bình thường**, **Cần chú ý** hoặc **Sự cố** |
 
-Trên mỗi dòng có nút **Crawl lại cả event × nguồn**. Vận hành dùng nút này sau khi kỹ thuật báo đã khắc phục sự cố hàng loạt.
+Ngưỡng (Đề xuất, cấu hình được, chạy thử 2 tuần rồi chỉnh):
+- **Cần chú ý**: tỉ lệ lỗi của đợt từ 5%, hoặc % cập nhật 24 giờ dưới 98%.
+- **Sự cố**: tỉ lệ lỗi từ 30%, đợt "Không chạy", hoặc đợt không gửi được request nào.
 
-### Phần 2: Danh sách cần xử lý
+Bộ lọc: khoảng thời gian (tới giờ), nguồn, event, ADV, trạng thái.
 
-Mỗi dòng là một video. Một video có nhiều lý do cùng lúc thì vẫn là **một dòng**. Dòng đó hiện lý do ưu tiên cao nhất theo bảng dưới (số nhỏ ưu tiên hơn). Các lý do khác hiện ở phần chi tiết.
+### Màn 2: Danh sách request
 
-| Ưu tiên | Lý do hiển thị | Nghĩa là | Ai xử lý | Event đang chạy | Event đã hết hạn |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Token TikTok hết hạn | Creator bị đánh dấu hết hạn token, video không được crawl | Vận hành nhắc creator kết nối lại | Chờ creator kết nối lại. View của các ngày lỡ dồn vào ngày crawl được | Nhập view tay cho các ngày thiếu |
-| 2 | Không tìm thấy video | Nền tảng báo không tìm thấy. Có thể là video bị xoá, link bị chặn (riêng tư, giới hạn vùng, chặn bot) hoặc lỗi tạm thời | Vận hành | Mở link rồi chọn loại: **Đã xoá**: từ chối bài. **Bị chặn**: yêu cầu creator sửa link. **Vẫn xem được**: Crawl lại, báo kỹ thuật | Mở link rồi chọn loại: **Đã xoá**: từ chối bài. **Vẫn xem được**: nhập view tay |
-| 3 | View = 0 hoặc trống | Kết quả trả về không có số view | Vận hành | Mở link. View thật khác 0 thì Crawl lại. View thật bằng 0 thì Bỏ qua | Mở link. View thật khác 0 thì nhập view tay. View thật bằng 0 thì Bỏ qua |
-| 4 | Lỗi nhà cung cấp | Dịch vụ crawl báo lỗi, hoặc chờ kết quả quá 2 giờ | Vận hành. Kỹ thuật báo nhà cung cấp nếu lỗi kéo dài quá 1 ngày | Crawl lại | Nhập view tay |
-| 5 | Giới hạn tần suất | Lỗi phía hệ thống mình: gửi quá nhanh, bị chặn tạm thời, đã gửi lại hết lượt | Hệ thống tự gửi lại; vận hành nếu vẫn lỗi | Crawl lại sau | Nhập view tay |
-| 6 | Không có số trong ngày | Video không có số trong một ngày ghi số và tới 13:00 hôm sau vẫn chưa crawl được, dù không có lỗi rõ ràng. Áp dụng cả cho ngày kết thúc event | Vận hành | Crawl lại | Nhập view tay cho ngày thiếu |
+Hai cấp, theo đúng cách hệ thống gửi:
+- **Cấp request**: giờ gửi, nguồn, đợt (cron hay Crawl lại), số link, trạng thái gửi (Thành công, Thất bại, Đang chờ gửi lại), số lần gửi lại, mã lỗi khi gửi.
+- **Cấp link** (bấm vào request): video, link, trạng thái callback (Thành công, Lỗi, Đang chờ, Quá 2 giờ chưa có kết quả), giờ callback, số view trả về, mã lỗi và thông báo lỗi.
 
-"View giảm" (lần crawl này thấp hơn lần trước) thuộc P2, không có trong danh sách P0.
+Xem được nội dung request và response của từng cấp. **Che API key và token trước khi hiện.**
 
-Lỗi hàng loạt (cả một nguồn hoặc cả đợt crawl hỏng) không đổ vào danh sách từng video. Loại lỗi này hiện là "Sự cố" ở Tổng quan và do kỹ thuật xử lý.
+Màn này để phân biệt hai trường hợp (họp 14/12):
+- **Lỗi nhà cung cấp**: request đã gửi được nhưng callback lỗi hoặc không về.
+- **Hệ thống không gửi**: không có request nào cho video trong đợt, hoặc gửi thất bại hết lượt.
 
-Danh sách có các cột:
-- video, link, creator, event/mission, nguồn;
-- event **đang chạy / đã hết hạn**;
-- lý do, ngày thiếu số;
-- lần crawl thành công cuối, lỗi gần nhất, số ngày chưa cập nhật;
-- **hạn xử lý**, người xử lý, ghi chú.
+Bộ lọc: thời gian tới giờ, nguồn (TikTok, YouTube…), trạng thái (thất bại, thành công, chờ gửi lại, chờ callback), event, video.
 
-Cách dùng danh sách:
-- Lọc được theo event, nguồn, lý do, ADV, trạng thái event và trạng thái xử lý.
-- Mọi thao tác được lưu lịch sử: ai làm, lúc nào, làm gì, số view trước và sau.
-- Nếu hai người cùng mở một video, người bấm xử lý trước được gắn tên. Người sau thấy "Đang được xử lý bởi …" và không ghi đè được.
+Lưu: request 30 ngày, kết quả 3 tháng.
 
-### Vào và rời danh sách
+### Màn 3: Video chưa có view trong ngày
+
+Mỗi dòng là **một video × một ngày thiếu**, không phải một lượt crawl lỗi. Một video thiếu 2 ngày thì có 2 dòng; nhập tay một lần xử lý được cả hai (xem quy tắc Nhập tổng cho nhiều ngày).
+
+Cột:
+- video, link, creator, event/mission, nguồn, event đang chạy / đã hết hạn;
+- **ngày thiếu**;
+- lần có view gần nhất (giờ) và số giờ chưa có view;
+- lý do (lỗi gần nhất của ngày thiếu, xem bảng dưới);
+- **hạn SLA** và thời gian còn lại; cờ "Quá hạn";
+- loại lỗi và trạng thái xử lý; người xử lý; ghi chú.
+
+Danh sách xếp theo hạn SLA, gần hạn lên đầu. Lọc được theo nguồn, event, ADV, lý do, trạng thái, và "chưa có view trên 24 giờ / 48 giờ" (họp 14/12).
+
+| Lý do | Nghĩa là |
+| --- | --- |
+| Token TikTok hết hạn | Creator bị đánh dấu hết hạn token, video không được gửi crawl |
+| Không tìm thấy video | Nền tảng báo không tìm thấy: có thể là video bị xoá, link bị chặn hoặc lỗi tạm thời |
+| View = 0 hoặc trống | Kết quả trả về không có số view |
+| Lỗi nhà cung cấp | Callback báo lỗi, hoặc chờ quá 2 giờ chưa có kết quả |
+| Không gửi được | Gửi request thất bại hết lượt, hoặc không có request nào cho video trong đợt |
+
+Màn 3 có thêm tab **Lịch sử nhập tay** (họp 14/12): mỗi lượt nhập có người nhập, giờ nhập, số nhập, giờ đọc số, ảnh, người duyệt (nếu có), các ngày được ghi và số ghi từng ngày, trạng thái (đã ghi, chờ duyệt, bị từ chối, tự huỷ, đã hoàn tác).
+
+## Rule của màn "Video chưa có view trong ngày"
+
+### Đối tượng
+
+Video đang theo dõi, nguồn có tự crawl, thuộc event/mission đang chạy **trong ngày thiếu**. Gồm cả ngày kết thúc event.
+
+Loại trừ:
+- Instagram, Shopee (không tự crawl);
+- video đã bị từ chối;
+- ngày đã có view (crawl hoặc nhập tay);
+- video đã được vận hành gắn loại "Lỗi dữ liệu creator" cho ngày đó (link riêng tư, không tồn tại, link sai): không tính vào chỉ số, vẫn hiện để theo dõi tới khi creator sửa link hoặc bài bị từ chối.
+
+### Khi nào vào danh sách
+
+Video × ngày D vào danh sách khi **cả hai** điều sau đúng (Đề xuất):
+1. Đã qua ít nhất một đợt crawl của ngày D cho nguồn đó: đợt đã được xử lý (phút 50), hoặc video không được gửi trong đợt (ví dụ hết token), hoặc request chờ quá 2 giờ.
+2. Ngày D chưa có lượt crawl thành công và chưa được nhập tay.
+
+Request đã gửi nhưng chờ chưa tới 2 giờ thì chưa tính.
+
+Vì đợt đầu tiên trong ngày của mọi nguồn đều trước 11:30, video thiếu view của ngày D luôn hiện **trong buổi sáng hoặc đầu giờ chiều ngày D** (chậm nhất khoảng 13:50 với TikTok nếu request chờ đủ 2 giờ). Vận hành không phải chờ hết ngày mới biết.
+
+### Khi nào rời danh sách
 
 | Sự kiện | Kết quả |
 | --- | --- |
-| Lỗi theo lý do 1–5 | Video vào danh sách ngay khi kết quả được xử lý (phút 50). Riêng TikTok "không tìm thấy" thì vào từ lần thứ 3 |
-| 13:00 mỗi ngày | Hệ thống kiểm ngày ghi số hôm qua. Video không có số hôm qua **và** từ đó tới 13:00 hôm nay chưa crawl thành công lần nào thì vào danh sách với lý do 6, kèm "ngày thiếu số". Nếu đã crawl thành công sau đó thì view đã dồn vào ngày crawl được, video không vào danh sách. Yêu cầu crawl đã gửi nhưng chờ chưa tới 2 giờ thì chưa tính là thiếu số |
-| Crawl lại thành công | Video tự rời danh sách. View của ngày thiếu dồn vào ngày crawl được |
-| Vận hành chọn Đã xử lý hoặc Bỏ qua | Video rời danh sách. Những ngày sau hệ thống vẫn kiểm bình thường, có lỗi mới thì video vào lại |
-| Quá hạn xử lý mà chưa xử lý xong | Video **không** tự rời danh sách. Video được gắn cờ "Quá hạn" và xếp lên đầu danh sách |
-| Không còn xử lý được: bài bị từ chối, kỳ đối soát chứa ngày thiếu đã Hoàn thành, hoặc ngày thiếu đã quá 30 ngày | Video tự rời danh sách, trạng thái "Tự đóng", ghi lý do |
+| Lượt crawl sau trong ngày D thành công | Dòng tự đóng, ghi "Đã có view" |
+| Vận hành nhập tay cho ngày D (hoặc nhập tổng phủ ngày D) và lượt nhập đã được ghi | Dòng chuyển "Đã xử lý" |
+| Vận hành chọn Bỏ qua (ví dụ view thật bằng 0) hoặc chọn loại "Lỗi dữ liệu creator" | Dòng chuyển "Bỏ qua" hoặc giữ ở trạng thái chờ creator, có ghi chú |
+| Tới thời điểm đóng mà chưa xử lý: crawl thành công sau ngày D (view đã dồn), ngày D bị khoá đối soát, ngày D quá 30 ngày, hoặc bài bị từ chối | Dòng tự đóng, ghi lý do. Nếu chưa được nhập tay thì tính là **lỡ ngày** trong chỉ số |
+| Qua hạn SLA nhưng chưa tới thời điểm đóng | Dòng **không** tự rời. Gắn cờ "Quá hạn", vẫn xếp theo hạn (Đã chốt PO 14/12) |
 
-### Quy tắc nghiệp vụ
+### SLA
+
+**Yêu cầu bắt buộc** (Theo review 15/12): từ lúc dòng hiện ra tới hạn SLA phải nằm **trước** thời điểm đóng của ngày D, để vận hành không lỡ ngày nào; trường hợp xấu nhất chỉ lỡ 1 ngày.
+
+Cách tính hạn SLA (Đề xuất):
+1. **Event còn chạy ngày D+1**: thời điểm đóng sớm nhất là giờ gửi đợt crawl đầu tiên của ngày D+1 (nếu đợt đó thành công thì view của D dồn sang D+1). Hạn SLA = 30 phút trước giờ đó.
+2. Nếu hạn tính ở bước 1 rơi ngoài giờ làm việc, lùi về **17:30 của ngày làm việc gần nhất trước đó**, nhưng không sớm hơn lúc dòng hiện ra.
+3. **Ngày D là ngày kết thúc event**: không còn crawl sau D, thời điểm đóng là khi ngày D bị khoá đối soát hoặc quá 30 ngày. Hạn SLA = 17:30 của ngày làm việc thứ 2 sau ngày D (cấu hình được).
+
+Hạn SLA theo nguồn, ngày thường:
+
+| Nguồn | Đợt crawl | Dòng hiện ra (chậm nhất) | Thời điểm đóng sớm nhất | Hạn SLA |
+| --- | --- | --- | --- | --- |
+| Facebook, FB Reels | 04:00, 16:00 | D 07:00 | D+1 04:00 | **D 17:30** |
+| Threads | 05:30, 17:30 | D 07:50 | D+1 05:30 | **D 17:30** |
+| YouTube, Shorts | 07:00, 19:00 | D 09:50 | D+1 07:00 | **D 17:30** |
+| Facebook Post | 08:30, 20:30 | D 10:50 | D+1 08:30 | **D 17:30** (08:00 ngày D+1 sát giờ vào làm, nên lùi về D) |
+| TikTok đã liên kết | 10:00, 22:00 | D 12:50 | D+1 10:00 | **D+1 09:30** |
+| TikTok còn lại | 11:30, 23:30 | D 13:50 | D+1 11:30 | **D+1 11:00** |
+
+Với Facebook, Threads, YouTube, Facebook Post, vận hành phải nhập **ngay trong ngày D**, kể cả khi đợt thứ hai của ngày D có thể thành công. Đợt thứ hai thành công thì phần tăng được tính tiếp từ số nhập tay, không sai số. Đây là đánh đổi bắt buộc: nếu chờ kết quả đợt thứ hai (16:50–19:50) thì thời điểm đóng (sáng D+1) rơi ngoài giờ làm việc.
+
+Với TikTok, vận hành có thể chờ kết quả đợt tối (23:30) rồi xử lý sáng D+1. Đợt tối thành công thì dòng tự đóng, giảm việc.
+
+**Cuối tuần và ngày lễ** (cần chốt, xem Câu hỏi mở Q2):
+- Nếu không có ai trực: ngày thứ Bảy thiếu view mà sáng Chủ nhật crawl được thì thứ Bảy bị lỡ (1 ngày). Nếu cả thứ Bảy và Chủ nhật thiếu mà sáng thứ Hai Facebook crawl được lúc 04:00 thì lỡ 2 ngày, **vi phạm yêu cầu "xấu nhất lỡ 1 ngày"**. Lễ dài (Tết) có thể lỡ nhiều ngày hơn.
+- Đề xuất: có **một người trực mỗi ngày cuối tuần, lễ, một lượt 13:00–15:00**, xử lý **toàn bộ** dòng đang có (không chờ). Lúc 13:00 mọi nguồn đã hiện dòng của ngày hôm đó (trừ TikTok chờ quá 2 giờ, hiện chậm nhất 13:50), nên một lượt là đủ. Hạn SLA ngày cuối tuần, lễ khi đó tính là 15:00 cùng ngày.
+
+**Lịch đối soát của kế toán** (cần kế toán xác nhận, xem Câu hỏi mở Q3):
+- Lấy danh sách đối soát làm khoá ngay các ngày trong kỳ. Muốn không lỡ ngày thì kế toán chỉ lấy danh sách khi đã qua hạn SLA của mọi ngày trong kỳ.
+- Đề xuất: kỳ có ngày cuối là T chỉ được lấy danh sách **từ 17:30 của ngày làm việc thứ 2 sau T**. Lúc tạo đối soát, hệ thống cảnh báo nếu màn 3 còn dòng chưa xử lý thuộc kỳ đó (không chặn).
+
+### Timeline chứng minh
+
+Các ví dụ dùng tháng 12/2026: 01/12 là thứ Ba, 05/12 và 06/12 là thứ Bảy, Chủ nhật. Giờ làm việc 08:00–17:30 thứ Hai–thứ Sáu.
+
+**T1. Nguồn crawl sớm (Facebook 04:00/16:00), ngày thường.** Tổng view tới hết 01/12 là 10.000.
+
+| Thời điểm | Chuyện xảy ra | Kết quả |
+| --- | --- | --- |
+| 02/12 (T4) 04:00 | Đợt crawl lỗi | |
+| 02/12 04:50 | Kết quả được xử lý | Dòng "video × 02/12" hiện ở màn 3, hạn SLA 02/12 17:30 |
+| 02/12 09:00 | Vận hành mở link, đọc 10.600, chụp ảnh, nhập | 02/12 ghi 600. Dòng chuyển Đã xử lý |
+| 02/12 16:00 | Đợt crawl thành công, tổng 10.900 | 02/12 ghi thêm 300 (tính từ số nhập tay) |
+| Nếu vận hành bỏ lỡ | 03/12 04:00 crawl thành công, tổng 11.500 | 03/12 ghi 1.500, ngày 02/12 bị lỡ (dồn sang 03/12). Đây là trường hợp xấu nhất: lỡ 1 ngày |
+
+**T2. Nguồn crawl muộn (TikTok 11:30/23:30), ngày thường.**
+
+| Thời điểm | Chuyện xảy ra | Kết quả |
+| --- | --- | --- |
+| 02/12 11:30 | Đợt crawl lỗi | |
+| 02/12 12:50 | Kết quả được xử lý | Dòng "video × 02/12" hiện, hạn SLA 03/12 11:00 |
+| 02/12 23:30 | Đợt tối thành công | Dòng tự đóng "Đã có view". Vận hành không phải làm gì |
+| Hoặc: 02/12 23:30 cũng lỗi | | Dòng vẫn ở màn 3 |
+| 03/12 09:00 | Vận hành đọc 11.000, nhập (ngày có số cuối là 01/12, tổng 10.000) | Hệ thống nội suy 01/12 → 03/12: 02/12 ghi 500, 03/12 ghi 500 |
+| 03/12 11:30 | Crawl thành công, tổng 11.200 | 03/12 ghi thêm 200 |
+
+**T3. Lỗi liên tiếp nhiều ngày (TikTok, token hết hạn từ 02/12), event còn chạy.**
+
+| Thời điểm | Chuyện xảy ra | Kết quả |
+| --- | --- | --- |
+| 02/12 12:50 | Video không được gửi crawl (hết token) | Dòng × 02/12 hiện, lý do "Token TikTok hết hạn". Creator nhận thông báo web |
+| 02/12 14:00 | Vận hành nhập tổng đọc được | 02/12 có view. Dòng đóng |
+| 03/12 12:50 | Vẫn chưa kết nối lại | Dòng × 03/12 hiện. Vận hành nhập trong hạn (04/12 11:00) |
+| Nếu 03/12 bị bỏ sót, 04/12 09:00 vận hành nhập một lần | | Nội suy từ 02/12 tới 04/12: ghi 03/12 và 04/12. Không lỡ ngày |
+| Creator kết nối lại, 05/12 11:30 crawl thành công | | Phần tăng tính từ số nhập tay cuối |
+
+**T4. Ngày kết thúc event.** Event kết thúc 04/12 (T6), nguồn Facebook, tổng tới hết 03/12 là 11.000.
+
+| Thời điểm | Chuyện xảy ra | Kết quả |
+| --- | --- | --- |
+| 04/12 04:00 | Đợt crawl lỗi | Dòng × 04/12 hiện 04:50. Event còn chạy trong ngày 04/12 nên hạn SLA tính như ngày thường: 04/12 17:30 |
+| 04/12 10:00 | Vận hành đọc 11.600, nhập | 04/12 ghi 600 (đọc trong ngày kết thúc nên ghi trọn) |
+| 04/12 16:00 | Đợt crawl lỗi tiếp | Không ảnh hưởng: ngày 04/12 đã có view |
+| Nếu vận hành bỏ lỡ ngày 04/12 | Event đã kết thúc, không còn crawl. Dòng vẫn ở màn 3, hạn SLA mới 08/12 17:30 (ngày làm việc thứ 2 sau 04/12) | |
+| 07/12 (T2) 10:00 | Vận hành đọc 12.500, nhập | Nội suy 03/12 → 07/12 (4 ngày, tăng 1.500, 375 mỗi ngày). Chỉ ghi 04/12: 375. Phần của 05–07/12 nằm ngoài event nên bỏ |
+| Nếu đợt 04:00 thành công, đợt 16:00 lỗi | | Ngày 04/12 đã có view, không vào danh sách. View sau 04:00 ngày 04/12 không được tính, đúng như thiết kế (Đã chốt PO 14/12) |
+
+**T5. Cuối tuần.** Facebook, event còn chạy.
+
+| Thời điểm | Không có người trực | Có người trực (đề xuất) |
+| --- | --- | --- |
+| 05/12 (T7) 04:00 lỗi | Dòng × 05/12 hiện 04:50 | Dòng hiện 04:50, hạn 05/12 15:00 |
+| 05/12 13:00–15:00 | Không ai xử lý | Người trực nhập. Không lỡ |
+| 06/12 (CN) 04:00 thành công | 05/12 bị lỡ (dồn sang 06/12): lỡ 1 ngày | |
+| Hoặc 06/12 cũng lỗi cả ngày, 07/12 (T2) 04:00 thành công | 05/12 và 06/12 cùng bị lỡ: **lỡ 2 ngày** | Người trực ngày 06/12 nhập. Không lỡ |
+
+**T6. Đối soát.** Kỳ đối soát 01/12–07/12 của event X. Theo đề xuất, kế toán lấy danh sách từ 09/12 17:30 (ngày làm việc thứ 2 sau 07/12). Mọi dòng của các ngày trong kỳ đã qua hạn SLA trước đó. Kế toán lấy danh sách lúc 08/12 10:00 (sớm hơn đề xuất): ngày 07/12 bị khoá, video × 07/12 chưa xử lý tự đóng và tính là lỡ ngày. Hệ thống đã cảnh báo lúc tạo đối soát.
+
+## Nhập view tay
+
+### Phạm vi
 
 | Chủ đề | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| Phát hiện tự động | Hệ thống tự phát hiện video thiếu số, không chờ creator hay vận hành | Đã chốt (họp 10/12) |
-| Giờ kiểm tra | Hệ thống chốt danh sách lúc 13:00, sau khi kết quả của đợt crawl 11:30 đã được xử lý lúc 12:50. Vận hành kiểm tra từ 13:00 | Đã chốt khung "giờ cố định, sau 12 giờ trưa" (họp 10/12). Mốc 13:00 là đề xuất |
-| Đơn vị kiểm | Kiểm theo ngày ghi số (00:00–24:00, lấy theo ngày gửi yêu cầu), cùng đơn vị với số liệu ngày, thưởng và ngân sách. Lúc 13:00 hôm nay kiểm ngày hôm qua | Đề xuất |
-| Yêu cầu đang chờ | Lúc 13:00, yêu cầu crawl đã gửi nhưng chờ chưa tới 2 giờ thì chưa tính là "Không có số trong ngày". Quá 2 giờ vẫn chưa có kết quả thì video vào danh sách với lý do "Lỗi nhà cung cấp" | Đề xuất (review dev 14/12) |
-| Ngưỡng trạng thái event × nguồn | **Cần chú ý**: tỉ lệ lỗi của đợt từ 5%, hoặc % cập nhật 24 giờ dưới 98%. **Sự cố**: tỉ lệ lỗi từ 30%, đợt "Không chạy", hoặc đợt không gửi được yêu cầu nào. Ngưỡng cấu hình được, chạy thử 2 tuần rồi chỉnh | Đề xuất |
-| Nút Crawl lại | Gọi crawl ngay, không chờ đợt sau. Kết quả được ghi ở lượt xử lý kế tiếp (phút 50), vào ngày gửi yêu cầu. Chỉ dùng được cho event/mission đang chạy | Đề xuất |
-| Nhập view tay chỉ cho event đã hết hạn | Chỉ nhập view tay được cho content thuộc event/mission **đã hết hạn**. Event đang chạy thì không có nút nhập tay: vận hành Crawl lại hoặc chờ đợt sau, view của ngày lỡ dồn vào ngày crawl được | Đã chốt (PO 14/12) |
-| View nhập tay | Đây là tính năng mới trên admin cho vận hành, không phải công cụ backfill của dev. Số nhập là **tổng view của video tại cuối ngày hiệu lực**, thay cho lần crawl của ngày đó, giống công cụ Cập nhật thông số hiện có. Áp dụng cho mọi nguồn. Số nhập được ghi theo đúng đường của một lần crawl: view theo ngày, số liệu ngày, thưởng, mốc view. Ví dụ ở bảng dưới | Đã chốt là tính năng mới (PO 11/12). Cách ghi số là đề xuất |
-| Ngày hiệu lực | Vận hành chọn ngày, mặc định là ngày thiếu số. Ngày chọn được phải thoả cả năm điều kiện: nằm trong thời gian event/mission chạy; **sau ngày đó chưa có lần crawl thành công** (nếu đã có thì view đã dồn, không nhập lại); trong vòng 30 ngày; kỳ đối soát chứa ngày đó chưa ở trạng thái Hoàn thành; ngày đó thuộc khoảng thời gian và event của kỳ. Hệ thống kiểm lại các điều kiện này **ngay lúc lưu**, không chỉ lúc mở màn hình | Đề xuất |
-| Nhập nhiều ngày | Khi video thiếu nhiều ngày liền nhau, vận hành nhập **một tổng view hiện tại** và chọn các ngày thiếu. Hệ thống chia đều phần tăng (tổng nhập trừ tổng đã ghi trước ngày thiếu đầu tiên) cho các ngày đó, phần dư lẻ dồn vào ngày cuối. Ví dụ: tổng đã ghi tới hết 02/12 là 10.000, thiếu 03/12–05/12, nhập 13.000 thì mỗi ngày 1.000. Vận hành xem trước số chia cho từng ngày rồi mới lưu | Đã chốt (PO 14/12) |
-| Tính thưởng view nhập tay | Tính điểm, thưởng mốc view và ngân sách như view crawl được của ngày hiệu lực. Hệ thống tính lại thưởng mốc view và số liệu ngày của event cho ngày đó | Đề xuất (họp 10/12 nêu là chưa rõ) |
-| Mission | Nhập view tay cho mission chỉ cập nhật số liệu. Thưởng mission cố định theo bài nên không thay đổi | Đề xuất (review dev 14/12) |
-| Nhập cho ngày cũ khi ngân sách đã hết hoặc mốc thưởng đã hết hạn | Vẫn ghi view vào ngày hiệu lực để biểu đồ và đối soát đúng, nhưng không phát sinh thưởng mới. Dòng được gắn cờ "Không phát sinh thưởng" để kế toán xem | Đề xuất |
-| Kiểm soát nhập tay | Cần quyền riêng "Nhập view tay" trong phân quyền admin. Không nhập được số thấp hơn tổng view đã ghi trước ngày hiệu lực. Nếu phần tăng của ngày vượt 50% so với tổng đã ghi, bản ghi phải được người có quyền duyệt thưởng duyệt trước khi ghi | Đề xuất |
-| Bằng chứng | Bắt buộc đính ảnh chụp màn hình số view khi nhập tay | Đề xuất (họp 10/12 nêu là câu hỏi) |
-| Đối soát | Mỗi bản ghi view mang nguồn "Crawl" hoặc "Nhập tay", kèm người nhập, người duyệt (nếu có) và ảnh. Báo cáo đối soát lọc riêng được view nhập tay | Đề xuất |
-| Kết quả crawl về sau ngày đã nhập tay | Không thay số đã nhập tay của ngày đó, kể cả kết quả về trễ của một yêu cầu gửi trong ngày đó. Nếu sau này video còn được crawl, lần crawl đó **không cộng dồn lại phần view của ngày đã nhập tay**, chỉ tính phần tăng so với số đã nhập. Kết quả crawl vẫn được lưu trong lịch sử của video để đối chiếu khi có khiếu nại | Đã chốt (PO 11/12) |
-| Hôm nay lỗi, mai crawl được | Chấp nhận view dồn: view của ngày lỗi dồn vào ngày crawl được, không tách lại về ngày lỗi. Video tự rời danh sách khi crawl được | Đã chốt (PO 11/12) |
-| Hôm nay crawl được, mai lỗi | Số đã ghi giữ nguyên. Video vào danh sách theo loại lỗi | Đề xuất |
-| Video bị xoá | Giữ như hiện nay. Video TikTok không tìm thấy 3 lần thì vào danh sách với lý do "Không tìm thấy video". Đủ 6 lần thì hệ thống gắn tag "khong quet duoc video", **không tự từ chối**. Vận hành mở link, xác nhận đã xoá, rồi từ chối bài bằng thao tác có sẵn. Nguồn khác làm tương tự. Khi từ chối: thưởng chưa chi (chờ, chờ duyệt) chuyển "Bị từ chối", số liệu ngày chưa chi chuyển theo; thưởng đã chi không thu hồi; view đã ghi giữ nguyên trong báo cáo | Đã chốt (PO 14/12) |
-| Token TikTok hết hạn | Dùng cờ hết hạn token có sẵn (làm mới thất bại 2 lần trong 24 giờ). Video của creator bị đánh dấu vào danh sách với lý do 1. Event đang chạy: chờ creator kết nối lại, view của các ngày lỡ dồn vào ngày crawl được. Event đã hết hạn: nhập view tay cho các ngày thiếu. Khi creator bị đánh dấu hết hạn token, hệ thống gửi **thông báo trên web** nhắc creator kết nối lại; không gửi email | Đã chốt phần nhắc creator (PO 14/12); còn lại là đề xuất |
-| Event kết thúc | Dừng crawl đúng ngày kết thúc, không crawl qua ngày kết thúc. Ngày kết thúc được kiểm như mọi ngày khác: chỉ vào danh sách (lý do 6, lúc 13:00 hôm sau) khi **cả ngày không có lần crawl thành công**; khi đó vận hành nhập view tay cho ngày kết thúc. Ngày kết thúc đã có ít nhất một lần crawl thành công thì không vào danh sách, kể cả khi đợt cuối bị lỗi. View từ lần crawl thành công cuối tới 24:00 ngày kết thúc không được tính; đây là giới hạn sẵn có của thiết kế (đợt cuối của Facebook là 16:00, YouTube 19:00, TikTok 23:30). Cách này khớp với `backfill-daily-view`: ngày đã có dữ liệu thì không bù. Nút Crawl lại bị khoá với event đã kết thúc | Đã chốt (PO 11/12: dừng crawl, không crawl thêm 5 ngày; PO 14/12: bỏ kiểm riêng đợt cuối) |
-| Hạn xử lý | Event/mission đang chạy: 24 giờ kể từ lúc video vào danh sách. Event đã hết hạn: 2 ngày sau ngày kết thúc (cấu hình được), để kịp trước khi kế toán chốt kỳ. Danh sách xếp theo hạn. Quá hạn thì video gắn cờ "Quá hạn", vẫn nằm trong danh sách và được xếp lên đầu | Đề xuất; phần quá hạn không tự rời đã chốt (PO 14/12) |
-| Instagram, Shopee | Không tự crawl nên không vào lý do 6 và không tính vào % cập nhật | Đề xuất |
-| Lỗi do dữ liệu creator | Khi xử lý, vận hành chọn loại lỗi. Ba loại **Link riêng tư**, **Link không tồn tại** (gồm video đã xoá) và **Link sai** được gắn tag "Lỗi dữ liệu creator". Video có tag này không tính vào SOW của crawl service: không tính vào % cập nhật 24 giờ, tỉ lệ lỗi của đợt và các chỉ số chất lượng crawl. Video vẫn nằm trong danh sách cho tới khi được xử lý (creator sửa link hoặc bài bị từ chối). Hệ thống không tự phân biệt được các loại này nên tag do vận hành gắn | Theo email chị Vui (plan tháng 12) |
-| Tag tình trạng xử lý | Mỗi video trong danh sách mang hai tag. **Loại lỗi**: Lỗi crawl (lý do 1, 3–6 và "Vẫn xem được") hoặc Lỗi dữ liệu creator. **Trạng thái**: Chưa xử lý, Đang xử lý, Đã xử lý, Bỏ qua, Tự đóng; kèm cờ "Quá hạn" khi qua hạn xử lý. Lọc và đếm được theo tag trên màn hình và trong báo cáo email | Theo email chị Vui (plan tháng 12); chi tiết là đề xuất |
-| Báo cáo email | Hệ thống tự gửi báo cáo cho operation@interspace.vn: **hằng ngày** (sau giờ kiểm 13:00), **hằng tuần** (sáng thứ Hai) và **hằng tháng** (ngày 1). Nội dung: % cập nhật 24 giờ, tỉ lệ lỗi theo nguồn, số cặp event × nguồn ở trạng thái Cần chú ý / Sự cố; số video vào danh sách theo lý do; số video theo tag loại lỗi và trạng thái; số video quá hạn; số view nhập tay; link về màn Theo dõi crawl. Báo cáo tuần và tháng thêm xu hướng so với kỳ trước. Team anh Vĩnh phụ trách | Theo email chị Vui (plan tháng 12); giờ gửi và nội dung là đề xuất |
+| Event được nhập | **Cả event đang chạy và event đã hết hạn**. Mục tiêu là bổ sung view liên tục trong suốt event | Theo review 15/12, thay quyết định 14/12 |
+| Video được nhập | Chỉ video đang có dòng ở màn 3 (ngày chưa có view, chưa tới thời điểm đóng). Không nhập cho ngày đã có view: nhập tay chỉ xử lý video crawl lỗi, không thay hệ thống crawl | Theo họp 14/12 |
+| Nguồn | Mọi nguồn có tự crawl. Instagram, Shopee vẫn dùng Cập nhật thông số như hiện nay | Đề xuất |
+| Quyền | Quyền riêng "Nhập view tay" trong phân quyền admin | Đề xuất |
+| Thời hạn | Trong vòng 30 ngày; ngày chưa bị khoá đối soát; hệ thống kiểm lại **ngay lúc lưu** | Theo review 15/12 |
+| Đang chờ kết quả | Video còn request đang chờ callback (dưới 2 giờ) cho ngày cần nhập thì chưa cho nhập; form báo "Đang chờ kết quả lượt crawl HH:MM" | Theo review 15/12 |
+| Cập nhật thông số cho event đã hết hạn | Chặn. Nhập cho event đã hết hạn chỉ qua tính năng này | Theo review 15/12 |
 
-### Ví dụ
+### Nhập gì và hệ thống ghi thế nào
 
-Các ví dụ dưới đây dùng một video có 10.000 view tính tới hết ngày 01/12.
-
-**Trường hợp A: event đang chạy, lỡ một ngày, hôm sau crawl được.** Không nhập tay.
-
-| Ngày | Chuyện xảy ra | View ghi nhận của ngày |
+| Chủ đề | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| 02/12 | Crawl lỗi cả ngày | Chưa có |
-| 03/12, 11:30 | Crawl được, tổng 13.000 | 03/12: 3.000 (dồn cả phần của 02/12) |
-| 03/12, 13:00 | Sau ngày thiếu đã có lần crawl thành công, chấp nhận dồn | Video không vào danh sách |
+| Số nhập | **Tổng view của video đọc được trên nền tảng lúc nhập**, kèm **giờ đọc** (lấy theo giờ chụp ảnh). Form hiện thêm **số bằng chữ** để người nhập kiểm tra lại trước khi lưu | Theo họp 14/12 |
+| Bằng chứng | Bắt buộc ảnh chụp màn hình thấy số view và giờ chụp | Theo họp 14/12 |
+| Số nhập thấp hơn tổng đã ghi | Không cho lưu. Lý do: số nhập là tổng hiện tại, thấp hơn thì phần tăng âm, nội suy ra số ngày âm. Ví dụ DB đang 1.000, nhập 900 thì báo lỗi | Đề xuất (họp 14/12 còn tranh luận, xem Câu hỏi mở Q4) |
+| Cách chia vào các ngày | Nhập **một tổng** cho mọi ngày thiếu từ sau ngày có số cuối (L) tới ngày đọc. Hệ thống nội suy tuyến tính: gọi B là tổng tới hết ngày L, V là số nhập, N là số ngày từ L tới ngày đọc; ngày thứ k sau L có tổng lũy kế B + (V − B) × k / N, làm tròn xuống, ngày đọc nhận phần dư. **Chỉ ghi các ngày nằm trong event**; phần của các ngày sau ngày kết thúc bị bỏ. Cùng công thức với `backfill-daily-view` | Theo review 15/12, thay quyết định chia đều 14/12 |
+| Event đang chạy | Ngày đọc là hôm nay, nằm trong event, nên toàn bộ phần tăng được ghi vào các ngày thiếu | Theo review 15/12 |
+| Event đã hết hạn | Ngày đọc sau ngày kết thúc, phần view phát sinh sau event tự rơi ra, không trả thưởng thừa | Theo review 15/12 |
+| Ngày không ghi được ở giữa | Ngày nằm giữa L và ngày đọc mà đã bị khoá đối soát hoặc quá 30 ngày thì không ghi; phần nội suy của ngày đó bỏ, không dồn sang ngày khác | Đề xuất (cần PO chốt trả bù hay bỏ, xem Câu hỏi mở Q5) |
+| Xem trước | Trước khi lưu, form hiện các ngày sẽ được ghi và số ghi từng ngày, kèm phần bị bỏ (nếu có) | Đề xuất |
+| Đường ghi số | Ghi đúng đường của `backfill-daily-view` cho một video: view theo ngày → số liệu ngày → thưởng → mốc view của từng ngày được ghi, có mã truy vết để hoàn tác | Theo review 15/12 |
+| Mission | Nhập tay cho mission chỉ cập nhật số liệu. Thưởng mission cố định theo bài nên không đổi | Đề xuất |
+| Ngân sách hết | Dùng cơ chế thưởng vượt ngân sách có sẵn (không chi), kế toán xem qua sheet "Vượt ngân sách". Không thêm cờ mới | Theo review 15/12 |
+| Mốc thưởng đã hết hạn khi ghi cho ngày cũ | Dev xác nhận hành vi thực tế rồi ghi vào AC | Chờ dev xác nhận |
+| Có tính mốc thưởng cho view nhập tay không | Họp 14/12 nêu khả năng thêm cờ "có tính milestone hay không" cho lượt nhập. Mặc định trong tài liệu này: **có tính** như view crawl | Đề xuất, xem Câu hỏi mở Q6 |
 
-**Trường hợp B: event đang chạy, crawl lại vẫn lỗi.** Không nhập tay vì event còn chạy.
+### Lượt crawl sau khi đã nhập tay
 
-| Ngày | Chuyện xảy ra | View ghi nhận của ngày |
+| Trường hợp | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| 02/12 | Crawl lỗi cả ngày | Chưa có |
-| 03/12, 13:00 | Video vào danh sách: thiếu số ngày 02/12. Vận hành Crawl lại, vẫn lỗi | 03/12: chưa có |
-| 04/12, 07:00 | Crawl được, tổng 14.000 | 04/12: 4.000 (dồn cả 02/12 và 03/12). Video tự rời danh sách |
+| Kết quả về trễ của request gửi **trước giờ nhập**, cho ngày đã nhập tay | Không ghi. Chỉ lưu vào lịch sử để đối chiếu. Áp dụng cho mọi ngày từ ngày nhập tay cuối trở về trước | Đã chốt (PO 11/12); là code mới (Theo review 15/12) |
+| Lượt crawl về sau có số **cao hơn** số nhập tay | Ghi phần tăng tính từ số nhập tay, vào ngày gửi request | Đã chốt (PO 11/12) |
+| Lượt crawl về sau có số **thấp hơn** số nhập tay | **Không ghi phần chênh âm, không đè tổng view.** Tổng view giữ ở số nhập tay. Kết quả lưu vào lịch sử; lượt nhập được gắn cờ "Crawl thấp hơn số nhập tay" và đưa vào danh sách cần review. Khi lượt crawl sau đó vượt số nhập tay thì ghi phần tăng như bình thường | Đề xuất (hiện code ghi phần chênh âm và đè tổng) |
+| Số nhập tay cao hơn thực tế đã sinh thưởng | Vận hành chịu trách nhiệm. Phía product không chạy migration. Muốn sửa thì người duyệt **hoàn tác** lượt nhập trước khi bị khoá đối soát | Đã chốt (PO 14/12) |
+| Hôm nay lỗi, mai crawl được, không ai nhập tay | Chấp nhận view dồn sang ngày crawl được | Đã chốt (PO 11/12) |
 
-**Trường hợp C: ngày kết thúc không crawl được lần nào.** Event kết thúc ngày 05/12. Video có tổng 11.000 tới hết ngày 04/12.
+### Kiểm soát
 
-| Ngày | Chuyện xảy ra | View ghi nhận của ngày |
+| Chủ đề | Quy tắc | Trạng thái |
 | --- | --- | --- |
-| 05/12, 11:30 | Crawl lỗi | Chưa có |
-| 05/12, 23:30 | Đợt cuối cũng lỗi | Chưa có |
-| 06/12 | Event đã kết thúc, hệ thống không crawl nữa | |
-| 06/12, 13:00 | Video vào danh sách: lý do "Không có số trong ngày", ngày thiếu số 05/12 | |
-| 06/12, 14:00 | Vận hành mở link, nhập tổng 12.500 cho ngày 05/12, kèm ảnh có giờ chụp | 05/12: 1.500 (12.500 trừ 11.000). Số này có thể gồm view sau khi event kết thúc; đã chấp nhận (xem Rủi ro) |
-| 06/12, 14:50 | Kết quả trễ của đợt 23:30 ngày 05/12 trả về 12.400 | 05/12: vẫn 1.500. Kết quả trễ chỉ được lưu vào lịch sử |
+| Ngưỡng duyệt | Lượt nhập cần người thứ hai duyệt trước khi ghi khi **cả hai** điều kiện đúng: phần tăng của cả lượt nhập vượt 50% tổng đã ghi, **và** vượt một số view tuyệt đối (mặc định 5.000, cấu hình được). Tính trên tổng phần tăng của lượt nhập, không theo từng ngày | Đề xuất (theo review 15/12) |
+| Màn duyệt | Danh sách lượt chờ duyệt: video, số nhập, số bằng chữ, giờ đọc, ảnh, tổng đã ghi, phần tăng, các ngày sẽ ghi, hạn SLA. Người duyệt đối chiếu giờ đọc với giờ trên ảnh rồi Duyệt hoặc Từ chối kèm lý do. Quyền duyệt: quyền duyệt thưởng | Đề xuất |
+| Crawl thành công trước khi duyệt | Lượt nhập đang chờ duyệt **tự huỷ**: dữ liệu crawl thật được ưu tiên | Đề xuất |
+| Hoàn tác | Người có quyền duyệt thưởng hoàn tác được một lượt nhập theo mã truy vết, khi ngày được ghi chưa bị khoá đối soát. Hoàn tác trả số liệu, thưởng, mốc view về như trước lượt nhập | Theo review 15/12 |
+| Audit sau | Cuối ngày, người review kiểm ngẫu nhiên 20% lượt nhập (đối chiếu ảnh và số). Tỉ lệ sai trên 5% thì rà lại quy tắc | Đề xuất (họp 14/12 nêu, chưa chốt) |
+| Đối soát | Mỗi bản ghi view mang nguồn "Crawl" hoặc "Nhập tay", kèm người nhập, người duyệt và ảnh. Báo cáo đối soát lọc riêng được view nhập tay | Đề xuất |
+| OCR | Nhận diện số view trên ảnh để đối chiếu và cảnh báo sai lệch | P2 (họp 14/12) |
 
-Trong cả ba trường hợp, không có view nào bị đếm hai lần.
+## Các quy tắc khác
 
-Nếu ngày 05/12 đợt 11:30 crawl được tổng 11.800 còn đợt 23:30 lỗi thì ngày 05/12 đã có số (800), video **không** vào danh sách. View sau 11:30 ngày 05/12 không được tính, đúng như thiết kế hiện tại.
+| Chủ đề | Quy tắc | Trạng thái |
+| --- | --- | --- |
+| Video bị xoá | Giữ như hiện nay. TikTok không tìm thấy 3 lần thì ngừng crawl, video × ngày hiện ở màn 3 với lý do "Không tìm thấy video". Đủ 6 lần thì hệ thống gắn tag "khong quet duoc video", không tự từ chối. Vận hành mở link, xác nhận, từ chối bài bằng thao tác có sẵn. Khi từ chối: thưởng chờ và chờ duyệt chuyển "Bị từ chối"; thưởng đã chi không thu hồi; view đã ghi giữ nguyên | Đã chốt (PO 14/12) |
+| Lỗi do dữ liệu creator | Khi xử lý, vận hành chọn loại: **Link riêng tư**, **Link không tồn tại** (gồm video đã xoá), **Link sai**. Ba loại này gắn "Lỗi dữ liệu creator", không tính vào SOW của crawl service: không tính vào % cập nhật 24 giờ, tỉ lệ lỗi của đợt và các chỉ số chất lượng crawl | Theo email chị Vui (plan tháng 12) |
+| Loại lỗi và trạng thái xử lý | Lưu thành **trường riêng của màn Theo dõi crawl**, có lịch sử thay đổi. Không dùng tag cảnh báo có sẵn của bài đăng (ai cũng gắn/bỏ tay được và không lưu lịch sử). Loại lỗi: Lỗi crawl hoặc Lỗi dữ liệu creator. Trạng thái: Chưa xử lý, Đang xử lý, Chờ duyệt, Đã xử lý, Bỏ qua, Tự đóng; kèm cờ "Quá hạn" | Theo review 15/12 |
+| Token TikTok hết hạn | Dùng cờ hết hạn token có sẵn. Khi cờ bật, hệ thống gửi **một thông báo trong creator-app** (chuông thông báo có sẵn, bấm vào mở trang Quản lý tài khoản có nút Kết nối lại), mỗi lần hết hạn gửi một lần. Không email, không nhắc lặp. Trong lúc chờ, video hiện ở màn 3 mỗi ngày và vận hành nhập tay | Đã chốt (PO 14/12, họp 14/12) |
+| Crawl lại | Ở màn 3, vận hành bấm Crawl lại một video hoặc nhiều video đã chọn của event đang chạy. Gọi crawl ngay; kết quả được ghi ở lượt xử lý kế tiếp (phút 50), vào ngày gửi request. Event đã kết thúc thì khoá. Không có nút Crawl lại cả event × nguồn: lỗi hàng loạt báo kỹ thuật | Đề xuất |
+| Event kết thúc | Dừng crawl đúng ngày kết thúc. Ngày kết thúc được xét như mọi ngày: chỉ vào màn 3 khi cả ngày chưa có view. View sau lượt crawl thành công cuối của ngày kết thúc không được tính | Đã chốt (PO 11/12 và 14/12) |
+| Báo cáo email | Gửi báo cáo cho operation@interspace.vn hằng ngày, tuần, tháng: % cập nhật 24 giờ, tỉ lệ lỗi theo nguồn, số cặp ở trạng thái Cần chú ý / Sự cố, số dòng màn 3 theo lý do và trạng thái, số dòng quá hạn SLA, số ngày bị lỡ, số lượt nhập tay, link về màn hình. Hệ thống chưa có job gửi email báo cáo và mã template cần AccessTrade cấp | Theo email chị Vui; **phạm vi mới**, kênh báo cho vận hành chưa chốt (họp 14/12) |
+| Công cụ điều chỉnh khi đối soát | Cộng trừ view và thưởng trước khi hoàn tất đối soát; khoản đã trả xử lý âm ở kỳ sau | Chưa làm ở giai đoạn này (họp 14/12) |
+| Support và migration | Việc kỹ thuật bù hàng loạt bằng backfill là task có tính phí | Theo họp 14/12 |
 
-Nếu event kết thúc khi video vẫn đang lỗi (ví dụ creator chưa kết nối lại TikTok), sau ngày kết thúc vận hành nhập view tay cho các ngày thiếu, theo quy tắc Nhập nhiều ngày.
-
-### Thứ tự làm
+## Thứ tự làm
 
 | Đợt | Vận hành nhận được | Việc phía kỹ thuật |
 | --- | --- | --- |
-| P0 – Phát hiện và xử lý từng video | Màn Tổng quan và Danh sách cần xử lý; kiểm 13:00 theo ngày ghi số, gồm cả ngày kết thúc event; 6 lý do kể trên; Crawl lại gọi ngay (từng video, hàng loạt, cả event × nguồn) cho event đang chạy; nhập view tay cho event đã hết hạn (chọn ngày hiệu lực, đủ mọi nguồn, bắt buộc ảnh, có quyền riêng, duyệt khi vượt ngưỡng); đánh dấu Đã xử lý / Bỏ qua | Ghi trạng thái crawl từng video; phân loại lỗi theo mã trả về; đánh dấu nguồn view "Crawl" / "Nhập tay"; ghi số nhập tay theo đường của crawl (view theo ngày, số liệu ngày, thưởng, mốc view) cho ngày hiệu lực; kiểm kỳ đối soát đã chốt; dùng lại cờ hết hạn token có sẵn; đặt thời gian chờ tối đa; job không còn "chết lặng lẽ" |
-| P0 – Báo cáo và tag | Tag loại lỗi và trạng thái xử lý; báo cáo email ngày, tuần, tháng gửi operation@interspace.vn | Lưu tag theo video; tính chỉ số loại trừ "Lỗi dữ liệu creator"; job gửi email theo lịch |
-| P0 – Nhắc creator | Creator nhận thông báo trên web nhắc kết nối lại TikTok khi token hết hạn | Gửi thông báo web khi cờ hết hạn token bật |
-| P1 – Tự phục hồi | Ít video phải xử lý tay hơn | Dọn kết quả treo; khi bị giới hạn tần suất thì tự gửi lại với khoảng cách dài hơn; dùng chung khoá chạy giữa các máy chủ |
-| P2 – Khắc phục hàng loạt | Bù view theo ngày cho cả event (xem trước, duyệt, hoàn tác); lý do "View giảm"; runbook và phân công | Giao diện admin trên công cụ `backfill-daily-view` có sẵn; chặn view giảm; giữ log 90 ngày |
+| **P0a – Phát hiện** | Màn Thống kê, màn Danh sách request, màn Video chưa có view (chưa có nhập tay); Crawl lại; chọn loại lỗi và trạng thái; thông báo creator khi hết token | Bản ghi theo từng đợt chạy crawl; ghi trạng thái từng lượt crawl; xác định video × ngày chưa có view và hạn SLA; trường loại lỗi và trạng thái riêng có lịch sử; che API key và token khi hiện request; đặt thời gian chờ tối đa cho job |
+| **P0b – Nhập tay** | Nhập view tay (event đang chạy và đã hết hạn, mọi nguồn), xem trước, số bằng chữ, ảnh bắt buộc, duyệt theo ngưỡng kép, hoàn tác, lịch sử nhập | Nhập tay qua đường `backfill-daily-view` cho một video (nội suy tới ngày đọc, chỉ ghi ngày trong event); khoá theo đối soát mọi trạng thái trừ Từ chối; kiểm lại lúc lưu; chặn kết quả trễ cho ngày đã nhập tay; không ghi phần chênh âm khi crawl thấp hơn số nhập tay; chặn Cập nhật thông số cho event đã hết hạn; hoàn tác theo mã truy vết |
+| **P0c – Báo cáo** (phạm vi mới) | Email báo cáo ngày, tuần, tháng | Job gửi email; cần AccessTrade cấp mã template |
+| P1 – Tự phục hồi | Ít dòng phải xử lý tay hơn | Dọn kết quả treo; tự gửi lại với khoảng cách dài hơn khi bị giới hạn tần suất (không trùng đợt sau) |
+| P2 – Cải thiện | OCR đối chiếu số trên ảnh; lý do "View giảm"; công cụ điều chỉnh khi đối soát | Giữ log 90 ngày |
 
-Phát hiện thiếu số trong ngày và nhập view đúng ngày được đưa lên P0 vì đây là bài toán gốc của tính năng. Nếu thiếu hai phần này thì ngày cuối của event vẫn thiếu số và vẫn phải nhờ dev chạy migration.
+P0a không đụng tiền và không phụ thuộc câu hỏi nào còn mở, nên làm trước.
 
 Ngoài phạm vi:
 - tự crawl Instagram và Shopee;
-- nhập view tay cho event đang chạy;
+- nhập tay hàng loạt, gom nhóm cho lỗi cả nguồn (kỹ thuật dùng backfill);
 - tự từ chối video bị xoá;
-- gửi cảnh báo qua Telegram (thay bằng màn hình trong admin và báo cáo email);
+- email hoặc nhắc lặp cho creator;
+- gửi cảnh báo qua Telegram;
 - thay đổi luật tự từ chối bài bị gỡ hashtag.
 
-## Cách dùng màn hình trong công việc hằng ngày
+## Cách dùng trong công việc hằng ngày
 
-Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
-
-### Quy trình kiểm tra hằng ngày
-
-1. Mở admin, xem số "Sự cố" trên menu Theo dõi crawl.
-2. Vào Tổng quan. Dòng nào ở trạng thái "Sự cố" hoặc "Không chạy" nghĩa là cả một nguồn lỗi hàng loạt. Báo ngay cho kỹ thuật, chưa cần xử lý từng video. Khi kỹ thuật báo đã khắc phục, bấm **Crawl lại cả event × nguồn**.
-3. Vào Danh sách cần xử lý, lọc theo ADV mình phụ trách. Video sắp tới hạn đã được xếp lên đầu.
-4. Với **event đang chạy**: chọn các video có lý do "Không có số trong ngày", "Giới hạn tần suất" hoặc "Lỗi nhà cung cấp", rồi bấm **Crawl lại hàng loạt**. Kết quả có sau lượt xử lý kế tiếp (phút 50).
-5. Với **event đã hết hạn**: mở link từng video, rồi nhập view tay cho ngày thiếu.
-6. Các video còn lại: xử lý theo từng tình huống ở bảng dưới.
-7. Mỗi video xử lý xong: đánh dấu "Đã xử lý" hoặc "Bỏ qua", ghi chú lý do.
-8. Cuối buổi, kiểm tra không còn video nào quá hạn xử lý.
-
-### Xử lý theo tình huống
-
-| Tình huống | Các bước |
-| --- | --- |
-| Event đang chạy, crawl lại vẫn lỗi | Báo kỹ thuật nếu nhiều video cùng lỗi. Chờ đợt crawl sau: crawl được thì view dồn vào ngày đó và video tự rời danh sách. Không nhập tay |
-| Event đã hết hạn, video thiếu số | Mở link, đọc số view trên nền tảng và chụp màn hình. Nhập view tay, chọn ngày hiệu lực, đính ảnh, rồi đánh dấu Đã xử lý |
-| Ngày kết thúc không crawl được lần nào | Kiểm tra danh sách lúc 13:00 hôm sau. Nhập view tay cho ngày kết thúc, ảnh chụp có giờ chụp. Báo kế toán khi danh sách của event đã trống |
-| View = 0 | Mở link. Nếu view thật khác 0: event đang chạy thì Crawl lại, event đã hết hạn thì nhập view tay kèm ảnh. Nếu view thật bằng 0 thì Bỏ qua, ghi chú "view thật = 0" |
-| Không tìm thấy video | Mở link rồi chọn loại (hệ thống gắn tag "Lỗi dữ liệu creator" cho ba loại đầu). **Đã xoá / không tồn tại**: từ chối bài bằng thao tác có sẵn. **Link riêng tư hoặc link sai**: yêu cầu creator sửa. **Vẫn xem được**: event đang chạy thì Crawl lại và báo kỹ thuật, event đã hết hạn thì nhập view tay |
-| Video TikTok có tag "khong quet duoc video" | Mở link xác nhận đã xoá, rồi từ chối bài. Thưởng chưa chi tự chuyển "Bị từ chối" |
-| Token TikTok hết hạn | Nhắc creator kết nối lại. Event đang chạy: creator kết nối xong và crawl được thì video tự rời danh sách. Event đã hết hạn: nhập view tay cho các ngày thiếu |
-| Số nhập vượt ngưỡng 50% | Nhập như bình thường. Bản ghi chờ duyệt. Người có quyền duyệt thưởng xem ảnh rồi duyệt hoặc từ chối |
-| Cả event lỡ nhiều ngày (từ P2) | Mở Bù view theo ngày, chọn event và khoảng ngày, xem trước cách chia view, gửi duyệt, rồi áp dụng |
-| Event sắp kết thúc hoặc sắp chốt kỳ | Lọc theo event, Crawl lại hết các video lỗi trước ngày kết thúc. Video còn thiếu sau ngày kết thúc thì nhập view tay trước hạn xử lý |
+1. Đầu giờ sáng: mở màn Thống kê. Dòng nào "Sự cố" hoặc "Không chạy" là lỗi hàng loạt: **báo kỹ thuật ngay**, kèm link màn Danh sách request đã lọc. Không nhập tay từng video cho lỗi hàng loạt; kỹ thuật bù bằng backfill.
+2. Mở màn Video chưa có view, lọc theo ADV mình. Xử lý từ trên xuống theo hạn SLA.
+3. Với mỗi dòng: mở link video.
+   - Xem được view: chụp màn hình thấy số view và giờ, bấm Nhập view tay, nhập số, kiểm tra số bằng chữ và các ngày sẽ ghi, đính ảnh, lưu.
+   - Video đã xoá, link riêng tư, link sai: chọn loại tương ứng. Video đã xoá thì từ chối bài bằng thao tác có sẵn; link riêng tư hoặc sai thì yêu cầu creator sửa.
+   - View thật bằng 0: Bỏ qua, ghi chú.
+   - Token TikTok hết hạn: nhập tay như bình thường; creator đã được thông báo trên web.
+   - Muốn thử crawl lại trước (event đang chạy, còn xa hạn SLA): bấm Crawl lại, xem lại sau lượt xử lý kế tiếp.
+4. Facebook, Threads, YouTube, Facebook Post: xử lý xong **trong ngày**, trước 17:30. TikTok: có thể để sáng hôm sau, trước 09:30 / 11:00.
+5. Người duyệt: xử lý màn duyệt trong ngày, trước hạn SLA của dòng tương ứng. Cuối ngày kiểm ngẫu nhiên các lượt nhập.
+6. Cuối buổi: không còn dòng nào gần hạn mà chưa xử lý. Cuối tuần, lễ: người trực xử lý toàn bộ danh sách trong lượt 13:00–15:00.
+7. Trước khi kế toán lấy danh sách đối soát: lọc theo event và kỳ, bảo đảm không còn dòng chưa xử lý.
 
 ## Tiêu chí nghiệm thu
 
+**Màn hình và phát hiện**
+
 | # | Cho trước | Khi | Thì |
 | --- | --- | --- | --- |
-| AC1 | Video TikTok đang theo dõi; cả hai đợt crawl ngày 02/12 và đợt 11:30 ngày 03/12 đều lỗi | 13:00 ngày 03/12 | Video có trong danh sách, lý do theo lỗi gần nhất, ngày thiếu số 02/12 |
-| AC2 | Video crawl thành công ngày 02/12 nhưng view không đổi | 13:00 ngày 03/12 | Video không vào danh sách |
-| AC3 | Video Instagram không có số ngày 02/12 | 13:00 ngày 03/12 | Video không vào danh sách và không tính vào % cập nhật |
-| AC4 | Video thiếu số 02/12; đợt 11:30 ngày 03/12 crawl được tổng 13.000 | 13:00 ngày 03/12 | Video không vào danh sách; ngày 03/12 ghi 3.000 (dồn cả 02/12) |
-| AC5 | Đợt crawl 23:30 ngày 05/12 có kết quả lúc 00:50 ngày 06/12 | Kết quả được xử lý | View ghi vào ngày 05/12 |
-| AC6 | Video thiếu số 02/12; đợt 11:30 ngày 03/12 đã gửi yêu cầu, tới 13:00 chưa có kết quả (chờ dưới 2 giờ) | 13:00 ngày 03/12 | Video chưa vào danh sách với lý do "Không có số trong ngày"; quá 2 giờ chưa có kết quả thì vào với lý do "Lỗi nhà cung cấp" |
-| AC7 | Event đang chạy, video đang trong danh sách | Vận hành mở chi tiết video | Không có nút Nhập view tay; có nút Crawl lại |
-| AC8 | Event kết thúc 05/12; đợt 11:30 ngày 05/12 thành công, đợt 23:30 lỗi | 13:00 ngày 06/12 | Video **không** vào danh sách; ngày 05/12 giữ số của đợt 11:30 |
-| AC8b | Event kết thúc 05/12; cả hai đợt crawl ngày 05/12 đều lỗi | 13:00 ngày 06/12 | Video vào danh sách với lý do "Không có số trong ngày", ngày thiếu số 05/12 |
-| AC9 | Event kết thúc 05/12; video có 11.000 tới hết 04/12 và không có số ngày 05/12 | Vận hành nhập tổng 12.500 cho 05/12 | Ngày 05/12 = 1.500; số liệu ngày, thưởng và mốc view của 05/12 được tính lại |
-| AC10 | Đã nhập tay 12.500 cho 05/12 | Kết quả trễ của đợt 23:30 ngày 05/12 trả về 12.400 | Số của 05/12 không đổi; kết quả trễ có trong lịch sử của video |
-| AC11 | Event đã hết hạn; video thiếu số 02/12, ngày 03/12 đã crawl thành công | Vận hành mở Nhập view tay cho 02/12 | Không chọn được ngày 02/12 |
-| AC12 | Vận hành mở màn nhập tay cho 05/12; trước khi lưu thì kỳ đối soát chứa 05/12 chuyển sang Hoàn thành | Bấm lưu | Không lưu được, báo kỳ đã chốt |
-| AC13 | Event đã hết hạn; tổng đã ghi tới hết 02/12 là 10.000; thiếu 03/12–05/12 | Vận hành nhập tổng 13.000, chọn 3 ngày thiếu | Mỗi ngày 03/12, 04/12, 05/12 ghi 1.000 |
-| AC13b | Như AC13 | Vận hành nhập tổng 13.001 | 03/12 và 04/12 ghi 1.000; 05/12 ghi 1.001 |
-| AC13c | Video quá hạn xử lý, kỳ đối soát chưa Hoàn thành | Qua hạn | Video vẫn trong danh sách, có cờ "Quá hạn", xếp lên đầu |
-| AC13d | Video đang trong danh sách | Kỳ đối soát chứa ngày thiếu chuyển sang Hoàn thành | Video tự rời danh sách, trạng thái "Tự đóng", ghi lý do |
-| AC14 | Video có tổng đã ghi 10.000 | Vận hành nhập 9.000 | Không lưu được, báo số nhập thấp hơn số đã ghi |
-| AC15 | Video có tổng đã ghi 10.000 | Vận hành nhập 16.000 cho một ngày | Bản ghi chờ người có quyền duyệt thưởng duyệt; chưa tính view và thưởng cho tới khi được duyệt |
-| AC16 | Nhân viên không có quyền "Nhập view tay" | Mở danh sách | Không thấy nút Nhập view tay |
-| AC17 | Nhập view tay không đính ảnh | Bấm lưu | Không lưu được |
-| AC18 | Event đã kết thúc 05/12 | Mở video của event đó | Nút Crawl lại bị khoá; nhập tay chỉ chọn được ngày trong thời gian event |
-| AC19 | Nhập view cho ngày mà mốc thưởng đã hết hạn | Lưu | View ghi vào ngày đó, không phát sinh thưởng mới, dòng có cờ "Không phát sinh thưởng" |
-| AC20 | Mission đã hết hạn, video thiếu số một ngày | Vận hành nhập view tay | Số liệu ngày được cập nhật; thưởng mission không đổi |
-| AC21 | Video TikTok không tìm thấy lần thứ 3 | Kết quả được xử lý | Video vào danh sách với lý do "Không tìm thấy video" |
-| AC22 | Video TikTok không tìm thấy lần thứ 6 | Job 04:30 chạy | Video có tag "khong quet duoc video"; bài **không** bị từ chối; video vẫn trong danh sách |
-| AC23 | Video có thưởng "chờ", "chờ duyệt" và một thưởng đã chi | Vận hành từ chối bài | Thưởng chờ và chờ duyệt chuyển "Bị từ chối"; thưởng đã chi giữ nguyên; view đã ghi giữ nguyên; video rời danh sách |
-| AC24 | Creator TikTok bị đánh dấu hết hạn token | Kết quả được xử lý | Video của creator vào danh sách với lý do "Token TikTok hết hạn"; creator nhận thông báo trên web nhắc kết nối lại, không có email |
-| AC25 | Đợt crawl TikTok 23:30 không gửi được yêu cầu nào | Sau giờ dự kiến 30 phút | Dòng event × TikTok ở trạng thái "Sự cố"; video không đổ vào danh sách từng video |
-| AC26 | Hai vận hành cùng mở một video | Người thứ hai bấm xử lý | Thấy "Đang được xử lý bởi …", không ghi đè được |
-| AC27 | Có thao tác bất kỳ trên danh sách | Xem lịch sử video | Có người, giờ, thao tác, số view trước và sau |
-| AC28 | Vận hành chỉ được phân ADV A | Mở màn hình | Chỉ thấy event của ADV A ở cả Tổng quan và Danh sách |
-| AC29 | Event × TikTok có 100 video đang theo dõi; 5 video lỗi, trong đó 3 video vận hành đã chọn "Link riêng tư" | Xem % cập nhật 24 giờ | Mẫu số là 97 video; 3 video có tag "Lỗi dữ liệu creator" không tính là lỗi crawl |
-| AC30 | Vận hành chọn loại "Link sai" cho một video | Lưu | Video có tag "Lỗi dữ liệu creator" và trạng thái "Đã xử lý"; lọc được theo hai tag này |
-| AC31 | Tới giờ gửi báo cáo ngày | Hệ thống gửi email | operation@interspace.vn nhận email có đủ các chỉ số, số video theo tag loại lỗi và trạng thái, số video quá hạn, link về màn Theo dõi crawl |
-| AC32 | Sáng thứ Hai và ngày 1 hằng tháng | Hệ thống gửi email | Có báo cáo tuần và tháng, kèm so sánh với kỳ trước |
+| AC1 | Đợt crawl TikTok 23:30 không gửi được request nào | Sau giờ dự kiến 30 phút | Màn Thống kê: dòng event × TikTok ở "Sự cố" hoặc "Không chạy" |
+| AC2 | Bấm một dòng ở màn Thống kê | | Sang màn Danh sách request, lọc sẵn theo đợt đó |
+| AC3 | Một request 50 link, 3 link lỗi | Mở request | Thấy trạng thái gửi, nội dung request và response; bấm vào thấy kết quả từng link; API key và token bị che |
+| AC4 | Video Facebook, đợt 04:00 ngày 02/12 lỗi | 02/12 04:50 | Video × 02/12 hiện ở màn 3, hạn SLA 02/12 17:30 |
+| AC5 | Video Facebook, đợt 04:00 ngày 02/12 thành công, đợt 16:00 lỗi | Cả ngày 02/12 | Video không hiện ở màn 3; lượt lỗi chỉ hiện ở màn Thống kê và Danh sách request |
+| AC6 | Video TikTok, đợt 11:30 ngày 02/12 lỗi, đợt 23:30 thành công | 03/12 00:50 | Dòng video × 02/12 tự đóng, ghi "Đã có view" |
+| AC7 | Video TikTok, đợt 11:30 ngày 02/12 đã gửi, tới 12:50 chưa có kết quả | 12:50 | Chưa hiện ở màn 3. Quá 2 giờ chưa có kết quả thì hiện với lý do "Lỗi nhà cung cấp" |
+| AC8 | Video TikTok, đợt 11:30 ngày 02/12 lỗi | 02/12 12:50 | Video × 02/12 hiện, hạn SLA 03/12 11:00 |
+| AC9 | Video Instagram không có view ngày 02/12 | | Không hiện ở màn 3, không tính vào % cập nhật |
+| AC10 | Dòng đã qua hạn SLA, chưa tới thời điểm đóng | | Dòng vẫn ở màn 3, có cờ "Quá hạn", xếp lên đầu |
+| AC11 | Dòng video × 02/12 chưa xử lý, 03/12 04:00 crawl thành công | 03/12 04:50 | Dòng tự đóng, ghi lỡ ngày; chỉ số "số ngày bị lỡ" tăng 1 |
+| AC12 | Ca thật: 3 video TikTok của cùng một creator ở event Parkway (`6af2d9354109091a4e2300e2`) dừng crawl từ 25/11, event chạy tới 30/11 | Chạy lại kịch bản trên bản sao dữ liệu | Mỗi video hiện ở màn 3 từ 25/11 mỗi ngày tới 30/11; nhập tay theo từng ngày hoặc một lần sau khi kết thúc đều ra số từng ngày; đối chiếu với số đếm tay ngày 30/11 |
+| AC13 | Video có cờ hết hạn token | Cờ bật | Creator nhận một thông báo web, bấm vào mở trang Quản lý tài khoản; không có email; video hiện ở màn 3 với lý do "Token TikTok hết hạn" |
+| AC14 | Vận hành chỉ được phân ADV A | Mở 3 màn | Chỉ thấy event của ADV A |
+| AC15 | Vận hành chọn loại "Link riêng tư" cho một video | Lưu | Video có loại "Lỗi dữ liệu creator", không tính vào % cập nhật và tỉ lệ lỗi; lịch sử ghi người và giờ đổi |
+
+**Nhập tay**
+
+| # | Cho trước | Khi | Thì |
+| --- | --- | --- | --- |
+| AC16 | Event đang chạy; tổng tới hết 01/12 là 10.000; 02/12 chưa có view | 02/12 09:00 nhập 10.600 kèm ảnh | 02/12 ghi 600; dòng chuyển Đã xử lý |
+| AC17 | Như AC16, sau khi nhập | 02/12 16:00 crawl được 10.900 | 02/12 ghi thêm 300 |
+| AC18 | Như AC16, sau khi nhập | 02/12 16:00 crawl được 10.400 | Không ghi phần chênh âm; tổng giữ 10.600; lượt nhập có cờ "Crawl thấp hơn số nhập tay" |
+| AC19 | Tổng tới hết 01/12 là 10.000; 02/12 và 03/12 chưa có view; event đang chạy | 03/12 09:00 nhập 11.000 | 02/12 ghi 500, 03/12 ghi 500 |
+| AC20 | Event kết thúc 04/12; tổng tới hết 03/12 là 11.000; 04/12 chưa có view | 07/12 10:00 nhập 12.500 | 04/12 ghi 375; phần của 05–07/12 bị bỏ; xem trước hiện rõ phần bị bỏ |
+| AC21 | Đã nhập tay cho 05/12 lúc 06/12 14:00 | Kết quả trễ của request gửi 05/12 23:30 về lúc 06/12 14:50 | Số của 05/12 không đổi; kết quả có trong lịch sử |
+| AC22 | Video có request đang chờ callback (dưới 2 giờ) cho ngày cần nhập | Mở form nhập | Không nhập được, báo đang chờ kết quả |
+| AC23 | Video đã ghi tổng 1.000 | Nhập 900 | Không lưu được |
+| AC24 | Form nhập 1234567 | | Form hiện "một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy" |
+| AC25 | Nhập không đính ảnh | Lưu | Không lưu được |
+| AC26 | Tổng đã ghi 10.000 | Nhập 16.000 (tăng 60%, 6.000 view) | Chờ duyệt; chưa ghi view và thưởng |
+| AC27 | Tổng đã ghi 1.000 | Nhập 1.600 (tăng 60%, 600 view) | Ghi ngay, không cần duyệt (chưa vượt ngưỡng tuyệt đối) |
+| AC28 | Lượt nhập đang chờ duyệt | Crawl thành công trước khi duyệt | Lượt nhập tự huỷ, ghi theo crawl |
+| AC29 | Có bản đối soát ở trạng thái Chờ chứa ngày 05/12 của event | Lưu lượt nhập cho 05/12 | Không lưu được, báo ngày đã khoá đối soát; dòng tự đóng |
+| AC30 | Mở form lúc chưa có đối soát; trước khi lưu kế toán lấy danh sách đối soát chứa ngày đó | Bấm lưu | Không lưu được |
+| AC31 | Bản đối soát chứa ngày 05/12 bị Từ chối | Nhập cho 05/12 | Lưu được |
+| AC32 | Lượt nhập đã ghi, ngày chưa bị khoá | Người có quyền duyệt thưởng bấm Hoàn tác | Số liệu, thưởng, mốc view về như trước lượt nhập; lịch sử ghi người hoàn tác |
+| AC33 | Event đã hết hạn | Dùng Cập nhật thông số cho video của event đó | Bị chặn |
+| AC34 | Mission đã hết hạn, video thiếu view một ngày | Nhập tay | Số liệu ngày cập nhật; thưởng mission không đổi |
+| AC35 | Ngân sách event đã hết | Nhập tay làm phát sinh thưởng | Thưởng sinh theo cơ chế vượt ngân sách có sẵn, không chi |
+| AC36 | Nhân viên không có quyền "Nhập view tay" | Mở màn 3 | Không thấy nút Nhập view tay |
+| AC37 | Có lượt nhập bất kỳ | Mở tab Lịch sử nhập tay | Thấy người nhập, giờ nhập, số nhập, giờ đọc, ảnh, người duyệt, các ngày được ghi và số từng ngày |
+
+**Báo cáo** (P0c)
+
+| # | Cho trước | Khi | Thì |
+| --- | --- | --- | --- |
+| AC38 | Tới giờ gửi báo cáo ngày | Hệ thống gửi | operation@interspace.vn nhận email đủ các chỉ số ở quy tắc Báo cáo email |
+| AC39 | Sáng thứ Hai và ngày 1 hằng tháng | Hệ thống gửi | Có báo cáo tuần và tháng, kèm so sánh kỳ trước |
 
 ## Đo thành công, rủi ro và việc còn mở
 
@@ -359,60 +498,64 @@ Vận hành kiểm tra màn Theo dõi crawl mỗi ngày lúc 13:00.
 
 | Chỉ số | Hiện tại | Mục tiêu |
 | --- | --- | --- |
-| Từ lúc một đợt crawl hỏng hàng loạt đến lúc hiện "Sự cố" | Không có màn hình | Dưới 2 giờ |
-| Video thiếu số của một ngày được phát hiện | Không phát hiện | Trước 13:00 hôm sau |
-| Video được xử lý | Không đo được | Trước hạn xử lý |
-| % video đang theo dõi có lần crawl thành công trong 24 giờ | Không đo được | Từ 98% trở lên |
-| Video quá hạn mà còn trong danh sách | Không đo được | 0 |
-| Báo cáo chỉ số tới vận hành | Không có | Email ngày, tuần, tháng gửi đúng lịch |
-| Cách khắc phục khi event đã hết hạn mà thiếu số | Dev chạy migration | Vận hành thao tác trên admin |
+| Từ lúc một đợt crawl hỏng hàng loạt tới lúc hiện "Sự cố" | Không có màn hình | Dưới 2 giờ |
+| Dòng ở màn 3 được xử lý trong hạn SLA | Không đo được | 100% |
+| Số ngày bị lỡ (video × ngày tới thời điểm đóng mà chưa có view) | Không đo được | 0 ngày thường; tối đa 1 ngày mỗi video trong trường hợp xấu nhất |
+| % video đang theo dõi có lượt crawl thành công trong 24 giờ | Không đo được | Từ 98% trở lên |
+| Tỉ lệ lượt nhập sai qua audit | Không có | Dưới 5% |
+| Cách khắc phục khi thiếu view | Dev chạy migration | Vận hành thao tác trên admin trong ngày |
 
 ### Rủi ro
 
 | Rủi ro | Ảnh hưởng | Cách giảm |
 | --- | --- | --- |
-| P0 lớn hơn phân tích ban đầu (thêm kiểm theo ngày, ngày hiệu lực, tính lại thưởng ngày cũ, duyệt nhập tay) | Ra mắt chậm hơn dự kiến | Ghi số nhập tay theo đường của crawl có sẵn; dùng lại kỳ đối soát, quyền duyệt thưởng, cờ hết hạn token. Nếu vẫn lớn thì tách P0a (phát hiện, danh sách, crawl lại) và P0b (nhập view đúng ngày) |
-| Event đang chạy không được nhập tay nên view của ngày lỡ dồn vào ngày crawl được | Biểu đồ theo ngày lệch; thưởng mốc view có thể rơi vào ngày khác | Đã chấp nhận (PO 11/12 và 14/12). Crawl lại sớm để giảm số ngày dồn |
-| Video lỗi kéo dài suốt event (ví dụ hết token) | Sau ngày kết thúc phải nhập tay nhiều ngày | Nhắc creator kết nối lại sớm; theo dõi lý do 1 hằng ngày; quy tắc Nhập nhiều ngày |
-| Danh sách quá dài khi một nguồn lỗi hàng loạt | Vận hành quá tải, bỏ sót video quan trọng | Lỗi hàng loạt chỉ hiện "Sự cố" ở Tổng quan; sau khi khắc phục thì dùng Crawl lại cả event × nguồn |
-| Số nhập tay đọc sau ngày hiệu lực (event đã hết hạn) nên có thể gồm view sau khi event kết thúc | Ngày hiệu lực bị tính dư view | Chấp nhận: thiếu trắng cả ngày còn tệ hơn. Ảnh chụp phải thấy giờ chụp; vận hành nhập sớm nhất có thể (13:00 hôm sau). Chỉ nhập cho ngày không có lần crawl thành công nào |
-| Đợt crawl cuối của ngày kết thúc lỗi, chỉ có đợt sớm hơn thành công | Creator có thể thiếu view của phần cuối ngày kết thúc | Chấp nhận như giới hạn sẵn có của lịch crawl; xử lý theo khiếu nại từng vụ, không đưa vào quy trình hằng ngày |
-| View nhập tay sai hoặc bị lợi dụng | Trả thưởng sai, khiếu nại | Quyền riêng; bắt buộc ảnh; chặn số thấp hơn đã ghi; duyệt khi vượt 50%; đối soát lọc riêng view nhập tay |
-| Tính lại thưởng cho ngày cũ làm lệch số kế toán đã xem | Đối soát phải làm lại | Chỉ cho nhập trước khi kỳ chứa ngày đó được chốt; kiểm lại lúc lưu |
-| Video bị xoá không ai từ chối | Thưởng chưa chi vẫn nằm đó | Video vào danh sách từ lần không tìm thấy thứ 3; có hạn xử lý |
-| Mã lỗi từ nền tảng không phân biệt được xoá và chặn | Vận hành chọn sai cách xử lý | Chỉ hiện "Không tìm thấy video"; vận hành mở link và chọn loại khi xử lý |
-| Ngưỡng mặc định chưa sát thực tế | Báo động quá nhiều hoặc quá ít | Ngưỡng cấu hình được; chạy thử 2 tuần rồi chỉnh |
-| Chưa có người trực và runbook | Có màn hình nhưng không ai xử lý | Phân công người xử lý theo ADV ngay khi ra P0 |
+| Vận hành phải nhập trong ngày cho Facebook, Threads, YouTube, Facebook Post kể cả khi đợt thứ hai có thể thành công | Khối lượng nhập tay cao hơn mức thật sự cần | Đánh đổi để không lỡ ngày. Theo dõi tỉ lệ dòng tự đóng sau khi đã nhập; nếu cao thì xem lại lịch crawl (dời đợt thứ hai sớm hơn) |
+| Không có người trực cuối tuần, lễ | Lỡ 2 ngày trở lên, vi phạm yêu cầu SLA | Phân công trực (Câu hỏi mở Q2) |
+| Kế toán lấy danh sách đối soát sớm | Ngày chưa xử lý bị khoá, tính là lỡ | Lịch lấy danh sách sau hạn SLA; hệ thống cảnh báo khi tạo đối soát |
+| Số nhập tay sai hoặc cao hơn thực tế | Trả thưởng sai; lượt crawl sau thấp hơn | Ảnh bắt buộc, số bằng chữ, ngưỡng duyệt kép, audit 20%, hoàn tác trước khoá đối soát. Sai đã chi thì vận hành chịu, không migration |
+| Facebook hiện số view làm tròn (ví dụ 1,2K) | Không đọc được số chính xác | Nhập theo số hiện; ghi chú làm tròn; người review chấp nhận sai số do làm tròn |
+| Nội suy theo ngày không khớp view thật từng ngày | Số từng ngày là ước lượng | Chấp nhận, cùng công thức với backfill; tổng luôn đúng tới ngày đọc |
+| P0 lớn | Ra mắt chậm | Tách P0a / P0b / P0c; P0a không đụng tiền nên làm trước |
+| Lỗi hàng loạt cả nguồn | Màn 3 rất dài | Báo kỹ thuật, kỹ thuật bù bằng backfill; không nhập tay từng video |
 
 ### Câu hỏi mở
 
 | # | Câu hỏi | Trạng thái |
 | --- | --- | --- |
-| Q1 | Khi event đã hết hạn mà video thiếu nhiều ngày liền nhau, vận hành nhập số cho từng ngày, hay nhập một tổng rồi hệ thống **chia đều cho mỗi ngày**? | Đã trả lời (PO 14/12): nhập một tổng, chia đều phần tăng, dư lẻ dồn ngày cuối. Xem quy tắc Nhập nhiều ngày |
+| Q1 | Giờ làm việc của vận hành có đúng 08:00–17:30, thứ Hai–thứ Sáu không? | Cần vận hành xác nhận |
+| Q2 | Cuối tuần, lễ: có người trực một lượt 13:00–15:00 không? Nếu không, chấp nhận lỡ ngày cuối tuần (vi phạm "xấu nhất 1 ngày") | Cần PO và vận hành chốt |
+| Q3 | Lịch lấy danh sách đối soát thực tế của kế toán; có đồng ý chỉ lấy từ 17:30 ngày làm việc thứ 2 sau ngày cuối kỳ không? | Cần kế toán xác nhận |
+| Q4 | Số nhập thấp hơn số đang có: chặn (đề xuất) hay cho phép? | Họp 14/12 chưa kết luận |
+| Q5 | Ngày nằm giữa bị khoá đối soát: phần view của ngày đó bỏ (đề xuất) hay trả bù ở kỳ sau? | Cần PO chốt |
+| Q6 | View nhập tay có tính mốc thưởng không, hay thêm cờ cho từng lượt nhập? | Họp 14/12 chưa chốt |
+| Q7 | Ngưỡng tuyệt đối của ngưỡng duyệt kép: 5.000 view hay theo số tiền thưởng? | Cần PO chốt |
+| Q8 | Cơ chế review: audit 20% cuối ngày và ngưỡng sai 5% có áp dụng không? | Họp 14/12 chưa chốt |
+| Q9 | Kênh báo cho vận hành (email, khác)? | Họp 14/12 chưa chốt |
 
 ### Bước tiếp theo
 
-- [ ] Team anh Vĩnh triển khai theo plan tháng 12, gồm báo cáo email và tag.
-- [ ] Sau 1 tháng vận hành, Ngân gửi đánh giá để chỉnh ngưỡng, chỉ số và nội dung báo cáo.
-- [ ] PO duyệt các quy tắc còn ở trạng thái "Đề xuất".
-- [ ] Dev viết phân tích kỹ thuật song song; PO và dev đọc chéo, phản biện (họp 10/12).
-- [ ] QC lập checklist kiểm thử từ mục Tiêu chí nghiệm thu (action item họp 10/12).
-- [ ] Ước lượng và xếp lịch P0.
+- [ ] PO, vận hành, kế toán trả lời Q1–Q9.
+- [ ] Định cập nhật tech spec theo PRD 2.0.
+- [ ] Ước lượng công P0a, P0b, P0c.
+- [ ] QC lập checklist từ mục Tiêu chí nghiệm thu, gồm ca thật AC12.
+- [ ] Sau 1 tháng vận hành, Ngân gửi đánh giá để chỉnh ngưỡng, SLA và báo cáo.
 
 ### Nguồn
 
 - [Crawl view: rà soát điểm yếu và đề xuất nâng cấp (anh Vĩnh, 27/11/2026)](https://github.com/viewboost/accesstrade-docs/blob/main/ambassador/giam-sat-crawl-view/phan-tich-crawl-view-2026-11-27.md)
 - [Meeting "Rà soát cào dữ liệu video, kiểm thử và mở rộng dán link" (10/12/2026)](https://diso.doraverse.com/meetings/shared/VViWobyM)
-- Review của dev trên PR #47 (11/12 và 14/12/2026)
+- [Meeting "Rà soát luồng cào view, nhập thủ công và chuẩn bị phát hành hệ thống" (14/12/2026)](https://diso.doraverse.com/meetings/shared/1Y861IyD)
+- Review trên PR #47: Định (11/12, 14/12), anh Vĩnh (15/12)
 
 ## Lịch sử thay đổi
 
 | Phiên bản | Ngày | Nội dung |
 | --- | --- | --- |
 | 1.0 | 10/12/2026 | Bản đầu, đối chiếu meeting 10/12 |
-| 1.1 | 11/12/2026 | Đánh dấu Đã chốt / Đề xuất theo biên bản họp; kiểm theo ngày ghi số lúc 13:00; định nghĩa "có số" và video đang theo dõi; view nhập tay là tổng view của ngày (kèm ví dụ); kiểm soát nhập tay; nhập ngày cũ và mốc thưởng hết hạn; khoá Crawl lại khi event đã kết thúc; hạn xử lý; ngưỡng mặc định; thứ tự lý do và luật vào/rời danh sách; tiêu chí nghiệm thu; đóng 3 câu hỏi mở bằng cách làm mặc định |
-| 1.2 | 11/12/2026 | Theo quyết định PO 11/12: nhập view tay là tính năng mới cho vận hành; chấp nhận view dồn, ngày đã nhập tay thì lần crawl sau không cộng dồn lại; video chỉ vào danh sách khi tới 13:00 vẫn chưa crawl được; từ chối bài thì huỷ thưởng chưa chi; event kết thúc dừng crawl; sửa nguồn 27/11 là của anh Vĩnh |
-| 1.3 | 14/12/2026 | Theo quyết định PO 14/12: nhập view tay chỉ cho content thuộc event đã hết hạn; video bị xoá giữ như hiện nay (gắn tag, vận hành tự từ chối). Thêm kiểm đợt crawl cuối của ngày kết thúc và ví dụ C. Theo review dev 14/12: ngày ghi số theo ngày gửi yêu cầu; bỏ lý do "Video bị xoá" và "Link bị chặn", gộp vào "Không tìm thấy video"; luật TikTok 6 lần chỉ gắn tag; trạng thái thưởng khi từ chối; dùng cờ hết hạn token có sẵn, nhắc creator là phạm vi mới; ghi số nhập tay theo đường của crawl; kiểm kỳ đối soát và điều kiện lúc lưu; nhập nhiều ngày; mission chỉ cập nhật số liệu; P2 là giao diện trên công cụ backfill. Thêm câu hỏi mở Q1 (chia đều cho mỗi ngày). Tiêu chí nghiệm thu AC1–AC28 |
-| 1.4 | 14/12/2026 | Theo email chị Vui (plan tháng 12): lỗi do dữ liệu creator (link riêng tư, không tồn tại, sai) gắn tag riêng và không tính vào SOW, chỉ số của crawl service; tag loại lỗi và trạng thái xử lý; báo cáo email ngày, tuần, tháng gửi operation@interspace.vn; đánh giá sau 1 tháng vận hành. Thêm US10, AC29–AC32 |
-| 1.5 | 14/12/2026 | Theo quyết định PO 14/12 (sau review dev): bỏ kiểm riêng đợt crawl cuối của ngày kết thúc. Ngày kết thúc chỉ vào danh sách khi cả ngày không có lần crawl thành công, khớp định nghĩa "Có số" và `backfill-daily-view`. Sửa ví dụ C, AC8, thêm AC8b; thêm hai rủi ro: số nhập tay có thể gồm view sau khi event kết thúc, và phần cuối ngày kết thúc không được tính |
-| 1.6 | 14/12/2026 | Trả lời câu hỏi của dev (PO 14/12): nhập một tổng cho nhiều ngày thiếu thì chia đều phần tăng, dư lẻ dồn ngày cuối (đóng Q1); quá hạn không tự rời danh sách, gắn cờ "Quá hạn"; chỉ tự đóng khi bài bị từ chối, kỳ đối soát Hoàn thành hoặc quá 30 ngày; kỳ đã chốt là trạng thái Hoàn thành; nhắc creator hết hạn token làm trong đợt này, chỉ thông báo web. Sửa AC12, AC13, AC24; thêm AC13b–AC13d |
+| 1.1 | 11/12/2026 | Đánh dấu Đã chốt / Đề xuất; kiểm theo ngày lúc 13:00; view nhập tay là tổng view; kiểm soát nhập tay; tiêu chí nghiệm thu |
+| 1.2 | 11/12/2026 | Quyết định PO 11/12: nhập tay là tính năng mới; chấp nhận view dồn; từ chối bài huỷ thưởng chưa chi; event kết thúc dừng crawl |
+| 1.3 | 14/12/2026 | Nhập tay chỉ cho event đã hết hạn; video bị xoá gắn tag, vận hành tự từ chối; sửa theo review dev 14/12 |
+| 1.4 | 14/12/2026 | Theo email chị Vui: lỗi dữ liệu creator ngoài SOW; tag; báo cáo email |
+| 1.5 | 14/12/2026 | Bỏ kiểm riêng đợt crawl cuối của ngày kết thúc |
+| 1.6 | 14/12/2026 | Chia đều nhiều ngày; quá hạn không tự rời; kỳ chốt là Hoàn thành; nhắc creator chỉ thông báo web |
+| 2.0 | 15/12/2026 | Viết lại theo họp 14/12 và review của anh Vĩnh 15/12. Tách 3 màn: Thống kê, Danh sách request, Video chưa có view trong ngày (video × ngày thiếu, xếp theo SLA). Thêm rule vào/rời, cách tính SLA theo nguồn và timeline chứng minh (nguồn sớm, nguồn muộn, lỗi nhiều ngày, ngày kết thúc, cuối tuần, đối soát). Nhập tay cho cả event đang chạy. Thay chia đều bằng nội suy tới ngày đọc (công thức backfill). Khoá theo đối soát mọi trạng thái trừ Từ chối. Crawl thấp hơn số nhập tay thì không ghi phần chênh âm. Ngưỡng duyệt kép, màn duyệt, hoàn tác, số bằng chữ, lịch sử nhập. Dùng cơ chế vượt ngân sách có sẵn. Loại lỗi và trạng thái lưu thành trường riêng. Lỗi hàng loạt do kỹ thuật bù. Tách P0a / P0b / P0c. AC1–AC39 |
