@@ -2,9 +2,9 @@
 
 | Mục | Nội dung |
 | --- | --- |
-| PRD | [PRD Theo dõi crawl view, bản 2.3](prd-theo-doi-crawl-2026-12-10.md) (`81ef22b`) |
+| PRD | [PRD Theo dõi crawl view, bản 2.3](prd-theo-doi-crawl-2026-12-10.md) (`81ef22b`) và review lượt cuối của anh Vĩnh trên PR #47 (18/12) |
 | Phân tích gốc | [Crawl view: rà soát điểm yếu (anh Vĩnh, 27/11)](phan-tich-crawl-view-2026-11-27.md) |
-| Phiên bản | 2.0 (15/12/2026) |
+| Phiên bản | 2.1 (18/12/2026) |
 | Người viết | Định (DISO) |
 | Người review | Anh Vĩnh |
 | Code đối chiếu | `origin/release` của AT-Core/ambassador. Đường dẫn tính từ `backend/`, trừ khi bắt đầu bằng `admin/` hoặc `creator-app/` |
@@ -61,12 +61,17 @@ Yêu cầu nằm trong hàng đợi, gửi khi không có job crawl nào chạy.
 
 | PRD | Tech spec đang làm | Đổi khi PRD chốt khác |
 | --- | --- | --- |
-| Q1 Số nhập thấp hơn số đang có | Chặn (`below_base`) | Một điều kiện ở 7.1 |
+| Q1 Số nhập thấp hơn số đang có | Chặn (`below_base`), trừ số làm tròn của nền tảng (7.1 #3, chờ PO) | Một điều kiện ở 7.1 |
 | Q2 Ngày giữa L và ngày đọc bị khoá đối soát hoặc quá 30 ngày | Bỏ phần nội suy của ngày đó (7.2). Event còn chạy thì phần bỏ sẽ quay lại ở lượt crawl kế tiếp, vì tổng trên nền tảng vẫn gồm nó | Tính lại ở 7.2 |
 | Q3 Mốc thưởng cho view nhập tay | Có tính, như view crawl | Bỏ bước mốc ở 7.4 |
 | Q4 Review, audit 20% | Có trạng thái review Đúng/Sai trên lượt nhập; audit là thao tác ngoài hệ thống | Thêm màn audit |
 | Q5 Kênh báo vận hành | Vận hành tự vào màn hình; báo cáo email là P0c | — |
-| Hoàn tác khi đã có lượt crawl ghi sau lượt nhập (review 15/12, ý 3) | Cho hoàn tác; phần view của lượt nhập dồn sang lượt crawl kế tiếp | Chặn hoàn tác ở 7.6 |
+| Hoàn tác khi đã có lượt crawl ghi sau lượt nhập (review 15/12, ý 3) | **Chặn** (`crawl_after_entry`), theo anh Vĩnh 18/12. Sai đã chi sau thời điểm đó: vận hành chịu (PO 14/12) | — |
+| Mốc thưởng đã hết hạn khi ghi cho ngày cũ (PRD "Chờ dev xác nhận") | Lọc schema mốc theo ngày D: ngày ngoài thời hạn mốc không sinh mốc (7.3) | Bỏ lọc ở 7.3 |
+| Instagram, Shopee bù ngày cuối event (add-statistic bị chặn cho event đã hết hạn) | Cho nhập view tay, tra content theo link, không cần dòng màn 3 (7.1) | Bỏ ngoại lệ ở 7.1 |
+| **Chặn 1.** Crawl lại sau 00:00 ngày D+1 ghi vào D+1 và làm D thành lỡ ngày | Chỉ Crawl lại dòng có `date` = hôm nay (6) | Bỏ điều kiện ở 6 |
+| **Chặn 2.** Ngày kết thúc event không có hạn, không cảnh báo khi đối soát | `slaAt = E_end + dueDaysAfterEnd`; tạo đối soát mà event còn dòng mở trong kỳ thì hỏi xác nhận (5.3, 7.5) | — |
+| **Chặn 3.** Nền tảng hiện số làm tròn (Facebook "1,2K") thấp hơn số đang có | Cho lưu khi nằm trong biên làm tròn, ghi bằng số đang có, phần tăng 0, đóng dòng (7.1) | Chặn hẳn như Q1 |
 
 ## 2. Phạm vi
 
@@ -193,7 +198,7 @@ Tên collection theo `internal/module/database/mongodb/collection.go`: `content-
 | `lastSuccessDate` | Đầu ngày HCM của `lastSuccessRequestAt`. `$max` |
 | `lastViewDate` | Ngày gần nhất có view, từ crawl hoặc nhập tay (L của PRD). `$max` |
 | `lastErrorReason`, `lastErrorMessage`, `lastErrorAt` | Lỗi gần nhất (mã ở 4.4) |
-| `manualFloor`, `manualFloorEntry` | Số nhập tay gần nhất và bản ghi tương ứng. Crawl trả số thấp hơn `manualFloor` thì không ghi (5.5). Xoá khi crawl đạt hoặc vượt `manualFloor`, hoặc khi hoàn tác |
+| `manualFloor`, `manualFloorEntry` | Số nhập tay gần nhất và bản ghi tương ứng. Crawl trả số thấp hơn `manualFloor` thì không ghi (7.4). Xoá khi crawl đạt hoặc vượt `manualFloor`, hoặc khi hoàn tác |
 | `creatorDataError` | Vận hành chọn loại "Lỗi dữ liệu creator". Xoá khi crawl thành công lần sau |
 
 **`contents-callback`** thêm `content`, `event`, `mission`, `jobSource`, `batch`, `monitorFlaggedAt`. Có `content` thì `ProcessContentCallback` dùng nó; dòng cũ thì tra theo `link`.
@@ -251,7 +256,8 @@ Lịch sử thay đổi loại lỗi, trạng thái, người xử lý ghi vào 
 | `days[]` | `{date, addView, cumView}` các ngày được ghi |
 | `droppedDays[]` | `{date, reason}` ngày nằm trong khoảng nhưng không ghi (ngoài event, khoá đối soát, quá 30 ngày) |
 | `status` | `applying`, `applied`, `failed`, `reverted` |
-| `lowerCrawl`, `lowerCrawlAt` | Lượt crawl sau thấp hơn số nhập (5.5) |
+| `lowerCrawl`, `lowerCrawlAt` | Lượt crawl sau thấp hơn số nhập (7.4) |
+| `rounded` | Số nhập là số làm tròn của nền tảng, lưu bằng B (7.1 #3) |
 | `reviewStatus`, `reviewedBy`, `reviewedAt`, `reviewNote` | `pending / correct / wrong` |
 | `createdBy`, `appliedAt`, `revertedBy`, `revertedAt`, `error`, `heartbeatAt`, `lastWrittenDay` | |
 
@@ -261,7 +267,8 @@ Lịch sử thay đổi loại lỗi, trạng thái, người xử lý ghi vào 
 
 | Khoá | Seed |
 | --- | --- |
-| `warnFailRate`, `incidentFailRate`, `minFailedLinks` | 0.05, 0.30, 1 (đúng PRD; tăng lên khi chạy thử) |
+| `warnFailRate`, `incidentFailRate`, `minFailedLinks` | 0.05, 0.30, 10 (event ít video lỗi 1 link không thành Sự cố) |
+| `dueDaysAfterEnd` | 2 (hạn SLA của dòng ngày kết thúc event, 5.3) |
 | `targetUpdatedRate` | 0.98 |
 | `callbackTimeoutMinutes`, `notRunAfterMinutes`, `stuckAfterMinutes` | 120, 30, 180 |
 | `schedules` | Giờ dự kiến theo jobSource: facebook 04:00/16:00, threads 05:30/17:30, youtube 07:00/19:00, facebook_post 08:30/20:30, tiktok_self 10:00/22:00, tiktok 11:30/23:30 (khớp `pkg/public/schedule/schedule.go:23-38`) |
@@ -292,7 +299,7 @@ Màn 3 gồm cả video TikTok `totalNotFound ≥ 3` (đã ngừng crawl) với 
 | Gửi request | `GetDataV2` trả thêm mã HTTP. Ghi `monitor*` vào request log, không đụng `source`. `InsertContentCallback` ghi `content, event, mission, jobSource, batch`. `crawlState.lastRequestedAt` |
 | Gửi lỗi không gửi lại được, hoặc gửi lại hết lượt | `sendFailedLinks` / `retryExhaustedLinks + n`; `crawlState` lỗi `not_sent` |
 | `crawlTiktokForUserSocial` (gửi lại sau 401) | Nhận danh sách `{content, link}` từ `callback.content`, dùng lại `batch` của callback 401 gốc |
-| `ProcessContentCallback` | Cập nhật `crawlState` và bộ đếm batch theo bảng 3.2 và các chốt ở 5.5 |
+| `ProcessContentCallback` | Cập nhật `crawlState` và bộ đếm batch theo bảng 3.2 và các chốt ở 7.4 |
 | Ba chỗ phát hiện token hết hạn (`schedule.go:2232`, `GetAccessToken`, `RenewAccessToken`) | `crawlState` lỗi `token_expired` cho video của userSocial; gửi thông báo (mục 8) |
 | `crawl-info`, `add-statistic` ghi flow | `MarkSuccess` (ngày = hôm nay) |
 
@@ -333,7 +340,7 @@ Video được tạo sau batch đó thì chưa xét. Request chờ chưa tới 2
 
 | Sự kiện | `closedReasonCode` | `missed` |
 | --- | --- | --- |
-| Crawl thành công có ngày ghi số = D | `has_view` | không |
+| Crawl thành công có ngày ghi số = D, kể cả lượt thấp hơn `manualFloor` (7.4 chốt 3) | `has_view` | không |
 | Lượt nhập tay đã ghi phủ ngày D | `manual_view` (trạng thái Đã xử lý) | không |
 | Vận hành Bỏ qua | `skipped` | không |
 | Vận hành chọn Lỗi dữ liệu creator | giữ mở, `status = waiting_creator`, không tính chỉ số | — |
@@ -345,9 +352,9 @@ Video được tạo sau batch đó thì chưa xét. Request chờ chưa tới 2
 **SLA** (PRD mục SLA):
 
 - Event còn chạy ngày D+1: `slaAt` = giờ đợt crawl đầu tiên của ngày D+1 theo `schedules` của `jobSource` (facebook 04:00, threads 05:30, youtube 07:00, facebook_post 08:30, tiktok_self 10:00, tiktok 11:30). `slaKind = next_crawl`.
-- D là ngày kết thúc (`D = StartOfDayHCM(endAt − 1s)`): `slaAt` rỗng, `slaKind = before_reconciliation`, màn hình hiện "Hạn: trước khi lấy danh sách đối soát"; dòng vẫn đóng ở `missed_30d` nếu quá 30 ngày.
+- D là ngày kết thúc (`D = StartOfDayHCM(endAt − 1s)`), hoặc đợt đầu của D+1 không còn chạy: `slaAt = D + (dueDaysAfterEnd + 1) ngày` (hết ngày D+2 khi cấu hình 2), `slaKind = before_reconciliation`, màn hình hiện hạn kèm "và trước khi lấy danh sách đối soát". Dòng vẫn xếp theo `slaAt`, có cờ Quá hạn; khoá đối soát trước hạn thì đóng `missed_reconciled`. Tạo đối soát khi còn dòng mở: 7.5.
 - `now > slaAt` và dòng chưa đóng → `overdue = true`, ghi `overdueAt` lần đầu; **không** đóng (PRD, đã chốt 14/12).
-- Danh sách mặc định xếp `slaAt` tăng dần (rỗng xếp sau theo `date`), đổi được sang xếp theo `lastSuccessAt` cũ nhất. Dòng chưa có view quá `overdueHighlightHours` thì tô đỏ.
+- Danh sách mặc định xếp `slaAt` tăng dần, đổi được sang xếp theo `lastSuccessAt` cũ nhất. Dòng chưa có view quá `overdueHighlightHours` thì tô đỏ.
 
 Ví dụ AC4: Facebook đợt 04:00 ngày 02/12 lỗi → 04:50 kết quả được xử lý → job quét mở dòng × 02/12, `slaAt = 03/12 04:00`. AC6: TikTok 11:30 lỗi, 23:30 thành công → 03/12 00:50 xử lý xong, ngày ghi số 02/12 → đóng `has_view`. AC11: dòng × 02/12 chưa xử lý, 03/12 04:00 crawl thành công → đóng `missed_crawl`, `missed = true`.
 
@@ -362,10 +369,11 @@ Ví dụ AC4: Facebook đợt 04:00 ngày 02/12 lỗi → 04:50 kết quả đư
 ## 6. Crawl lại
 
 - Ở màn 3, chọn một hoặc nhiều dòng của event đang chạy → `POST /crawl-monitor/recrawl {missingDayIds[]}`. Event đã kết thúc thì bỏ từng dòng với mã `event_ended`. Không có Crawl lại cả event × nguồn.
+- **Chỉ dòng có `date` = hôm nay (HCM).** Kết quả ghi vào ngày gửi request; Crawl lại dòng của ngày trước sẽ ghi vào hôm nay và lượt thành công đó đóng dòng cũ thành lỡ ngày (`missed_crawl`). Dòng ngày trước bị bỏ với mã `past_day`; FE khoá nút, tooltip "Crawl lại bây giờ sẽ ghi vào hôm nay, ngày DD/MM sẽ mất. Hãy nhập tay". (Đề xuất, chờ PO)
 - Ghi `crawl-recrawl-requests` `pending`, tách theo (event, jobSource). Trả "Đã xếp hàng".
 - Cron public mỗi phút `ProcessRecrawlRequests` (khoá Redis có thời hạn):
   - Chỉ chạy khi các cờ job crawl gốc và `isRunRetryCrawlRequest` đều tắt. Thêm `isRunRecrawl` vào `crawlerRunFlags`.
-  - Lúc gửi lọc lại như job theo lịch (event còn hạn, trạng thái bài, `totalNotFound`, userSocial `active`). Event đã hết hạn → `failed` "Event đã kết thúc".
+  - Lúc gửi lọc lại như job theo lịch (event còn hạn, trạng thái bài, `totalNotFound`, userSocial `active`). Event đã hết hạn → `failed` `event_ended`.
   - Mỗi lượt tối đa 50 request; gửi như job (lô 10, async, nghỉ 1 giây), batch `kind = recrawl`, cập nhật `sentContents`.
 - Kết quả xử lý ở phút 50 như mọi callback; batch `recrawl` không dùng để đánh giá trạng thái màn 1.
 
@@ -375,11 +383,11 @@ Ví dụ AC4: Facebook đợt 04:00 ngày 02/12 lỗi → 04:50 kết quả đư
 
 Kiểm khi xem trước, và kiểm lại khi lưu (trong khoá Redis theo event `manual-view:event:<id>`, mission `manual-view:mission:<id>`):
 
-1. Video có ít nhất một dòng màn 3 đang mở (PRD "Video được nhập"). Event đang chạy hoặc đã hết hạn đều được (AC16, AC20).
-2. Nguồn có tự crawl (không Instagram, Shopee). Video không bị từ chối.
-3. `totalView ≥ B` (Q1 đề xuất; AC23 `below_base`).
+1. Video có ít nhất một dòng màn 3 đang mở (PRD "Video được nhập"). Event đang chạy hoặc đã hết hạn đều được (AC16, AC20). Ngoại lệ Instagram, Shopee: tra content theo link, không cần dòng màn 3 (đề xuất, review anh Vĩnh 18/12 ý 5).
+2. Video không bị từ chối.
+3. `totalView ≥ B` (Q1 đề xuất; AC23 `below_base`). Ngoại lệ số làm tròn (đề xuất, chờ PO): form có ô "Số trên nền tảng bị làm tròn" (vd 1,2K); khi bật và `B − totalView <` đơn vị làm tròn (100 với K một chữ số thập phân, 100.000 với M) thì lưu với `V = B`: mọi ngày ghi phần tăng 0, các dòng màn 3 đóng `manual_view`, bản ghi có `rounded = true`. Ngoài biên vẫn `below_base`.
 4. Có ít nhất 1 ảnh (AC25); `readAt ≤ now`.
-5. Không có request của video đang chờ (`processing` hoặc `waiting`, `createdAt > now − 2h`) cho ngày nằm trong khoảng ghi (AC22): báo "Đang chờ kết quả lượt crawl HH:MM".
+5. Không có request của video đang chờ (`processing` hoặc `waiting`, `createdAt > now − 2h`) cho ngày nằm trong khoảng ghi (AC22): trả mã `pending_callback` kèm giờ gửi; FE hiện "Đang chờ kết quả lượt crawl HH:MM".
 6. Có ít nhất một ngày ghi được sau khi trừ ngày bị bỏ (7.2).
 7. Quyền `crawl_monitor.manual_view`, ADV trong phạm vi (AC36); dòng không bị người khác nhận.
 
@@ -417,9 +425,9 @@ Ngân sách hết: thưởng vượt ngân sách sinh như hiện nay (AC35). M�
 
 Thêm ba chốt, đặt sau khi lọc view ≤ 0 (`schedule.go:2292-2307`) và **trước** `ContentDAO().UpdateOne` (`:2343`). Với video của event/mission có bản ghi nhập tay đang `applying`, lấy cùng khoá `manual-view:event|mission:<id>` (chờ tối đa 30 giây, không được thì để lượt sau).
 
-1. **Kết quả trễ cho ngày đã nhập tay** (AC21): có bản ghi `applying` / `applied` mà `callback.CreatedAt < entry.createdAt` và ngày của `callback.CreatedAt ≤` ngày ghi cuối của bản ghi → không ghi; callback `completed`, `description = "Bỏ qua: ngày đã nhập tay"`.
-2. **Kết quả cũ về sau kết quả mới**: `callback.CreatedAt < crawlState.lastSuccessRequestAt` → không ghi; `description = "Bỏ qua: đã có kết quả mới hơn"`. Thay đổi hành vi cho mọi event (chặn delta âm), ghi vào release note.
-3. **Crawl thấp hơn số nhập tay** (AC18): `crawlState.manualFloor` có giá trị và view mới `< manualFloor` → không ghi phần chênh, không đè `statistic.view.total`; callback `completed`, `description = "Thấp hơn số nhập tay"`; bản ghi nhập tay `lowerCrawl = true` (vào danh sách cần review). View mới `≥ manualFloor` → ghi bình thường (delta tính từ số nhập tay, AC17), xoá `manualFloor`.
+1. **Kết quả trễ cho ngày đã nhập tay** (AC21): có bản ghi `applying` / `applied` mà `callback.CreatedAt < entry.createdAt` và ngày của `callback.CreatedAt ≤` ngày ghi cuối của bản ghi → không ghi; callback `completed`, `description = skipped_manual_day`.
+2. **Kết quả cũ về sau kết quả mới**: `callback.CreatedAt < crawlState.lastSuccessRequestAt` → không ghi; `description = skipped_stale_result`. Thay đổi hành vi cho mọi event (chặn delta âm), ghi vào release note.
+3. **Crawl thấp hơn số nhập tay** (AC18): `crawlState.manualFloor` có giá trị và view mới `< manualFloor` → không ghi phần chênh, không đè `statistic.view.total`; callback `completed`, `description = below_manual_floor`; bản ghi nhập tay `lowerCrawl = true` (vào danh sách cần review). Lượt này vẫn là lượt crawl thành công (PRD "Có view trong ngày"): `MarkSuccess` (`lastSuccessRequestAt`, `lastSuccessDate`, `lastViewDate` = `$max` ngày gửi), đóng dòng × ngày đó `has_view`; không ghi flow, giữ `manualFloor`. Không có bước này thì job quét mở lại dòng mỗi ngày tới khi view thật vượt số nhập (review anh Vĩnh 18/12 ý 1). AC mới: như AC18, ngày 03/12 crawl 10.500 → 03/12 không vào màn 3. View mới `≥ manualFloor` → ghi bình thường (delta tính từ số nhập tay, AC17), xoá `manualFloor`.
 
 Kết quả bị bỏ ở cả ba chốt vẫn giữ trong `contents-callback` (3 tháng) làm lịch sử và hiện ở màn 2.
 
@@ -437,19 +445,20 @@ db.reconciliation.find({
 
 Có kết quả → ngày D bị khoá (AC30). Bản `rejected` không khoá (AC31). Thêm: ngày D có `event-rewards` hoặc daily `status = completed` → khoá. Mission: không có loại đối soát mission, chỉ áp điều kiện thưởng `completed` và 30 ngày.
 
+**Cảnh báo khi tạo đối soát** (review anh Vĩnh 18/12 ý 2): API tạo bản đối soát loại `event-reward*` đếm `crawl-missing-days` đang mở của các event trong điều kiện, `date ≤ conditions.toAt`. Có dòng thì trả 409 `crawl_missing_open` kèm số dòng theo event; FE hỏi xác nhận rồi gửi lại với `confirmCrawlMissing = true`. Không chặn cứng. Ghi người xác nhận vào lịch sử bản đối soát.
+
 ### 7.6 Review và hoàn tác
 
 - Review (`bonus.approve`): `POST /manual-view/:id/review {result: correct|wrong, note}`. Danh sách cần review: `reviewStatus = pending` hoặc `lowerCrawl = true`.
-- Hoàn tác (`bonus.approve`, AC32): chỉ khi mọi ngày trong `days[]` chưa bị khoá (7.5). Goroutine trong khoá event:
+- Hoàn tác (`bonus.approve`, AC32): chỉ khi mọi ngày trong `days[]` chưa bị khoá (7.5) **và chưa có lượt crawl ghi số sau lượt nhập** (có flow view của content không mang `migrateHash` nhập tay, ghi sau `entry.appliedAt` → `crawl_after_entry`; lượt bị bỏ ở 7.4 không ghi flow nên không tính). Sau thời điểm đó số đã ăn vào các ngày sau và `manualFloor`, không trả về "như trước" được; sai đã chi thì vận hành chịu (PO 14/12). AC32 sửa theo. Goroutine trong khoá event:
   1. Xoá flow `migrateHash = entry._id`; với từng ngày, cũ trước: `Update` lại daily (thưởng statistic tự tính lại), xoá `daily.manualViewEntry`.
   2. Xoá thưởng mốc `migrateHash = entry._id` chưa `completed`; `UpdateStatisticUserEvent`, `UpdateAnalyticEventDaily(D)`, `User().UpdateStatistic`.
   3. `statistic.view.total = GetTotalView()`. `crawlState.lastViewDate` tính lại từ daily; xoá `manualFloor` nếu trỏ tới bản ghi này.
   4. `reverted`. Mở lại dòng màn 3 cho các ngày vừa mất view nếu còn trong hạn.
-- Nếu sau lượt nhập đã có lượt crawl ghi số, phần view của lượt nhập sẽ dồn sang lượt crawl kế tiếp (1.5).
 
 ### 7.7 Việc khác của P0b
 
-- Chặn `add-statistic` khi event/mission đã hết hạn (AC33): `AddStatisticForContent` (`pkg/admin/service/content.go:66`) trả lỗi "Event đã kết thúc, dùng Nhập view tay".
+- Chặn `add-statistic` khi event/mission đã hết hạn (AC33): `AddStatisticForContent` (`pkg/admin/service/content.go:66`) trả mã `event_ended` (FE: "Event đã kết thúc, dùng Nhập view tay").
 - Màn đối soát: lúc gom dòng (`ProcessingContent` / `ProcessingMilestone`) ghi `hasManualView`, `manualViewEntry` lên `reconciliation-items` từ thưởng có `fromManualViewEntry`; thêm bộ lọc và cột xuất.
 
 ## 8. Thông báo creator khi token hết hạn
@@ -493,18 +502,20 @@ Việc phải làm:
 | `GET /crawl-monitor/requests/:requestId` | `view` | Cấp link: callback của request, đã che bí mật |
 | `GET /crawl-monitor/missing-days` | `view` | Màn 3. Lọc nguồn, event, ADV, lý do, trạng thái, `incident`, chưa có view > 24h / 48h; xếp `sla` hoặc `lastView` |
 | `GET /crawl-monitor/missing-days/:id` | `view` | Chi tiết, lịch sử, callback gần nhất |
-| `POST /crawl-monitor/missing-days/:id/claim` | `process` | `assignee` trống hoặc là mình → `in_progress`; ngược lại 409 "Đang được xử lý bởi …" |
+| `POST /crawl-monitor/missing-days/:id/claim` | `process` | `assignee` trống hoặc là mình → `in_progress`; ngược lại 409 `claimed_by_other` kèm tên người nhận |
 | `PATCH /crawl-monitor/missing-days/:id` | `process` | `errorType`, ghi chú, ảnh. `private`, `not_exist`, `wrong_link`, `deleted` → `creator_data`, `waiting_creator`, `crawlState.creatorDataError` (AC15) |
 | `POST /crawl-monitor/missing-days/:id/skip` | `process` | Bỏ qua, ghi chú |
 | `POST /crawl-monitor/recrawl` | `process` | `{missingDayIds[]}` → `{queued, skipped[{id, reason}]}` |
-| `POST /crawl-monitor/manual-view/preview` | `manual_view` | `{content, totalView, readAt}` → `{baseView, lastViewDate, readDate, days[], droppedDays[], amountInWords, errors[]}` |
-| `POST /crawl-monitor/manual-view` | `manual_view` | `{content, totalView, readAt, photos[]}` → `{entry: {_id, status: "applying"}}`; FE hỏi lại tới `applied` / `failed` |
+| `POST /crawl-monitor/manual-view/preview` | `manual_view` | `{content \| link, totalView, readAt, rounded}` → `{baseView, lastViewDate, readDate, days[], droppedDays[], amountInWords, errors[]}` |
+| `POST /crawl-monitor/manual-view` | `manual_view` | `{content \| link, totalView, readAt, rounded, photos[]}` → `{entry: {_id, status: "applying"}}`; FE hỏi lại tới `applied` / `failed` |
 | `GET /crawl-monitor/manual-view` | `view` hoặc `bonus.approve` | Lịch sử nhập tay (AC37), lọc `reviewStatus`, `lowerCrawl`, trạng thái |
 | `GET /crawl-monitor/manual-view/:id` | `view` hoặc `bonus.approve` | Chi tiết |
 | `POST /crawl-monitor/manual-view/:id/review` | `bonus.approve` | `{result, note}` |
 | `POST /crawl-monitor/manual-view/:id/revert` | `bonus.approve` | 7.6 |
 
-Mã lỗi xem trước / lưu: `no_open_missing_day`, `source_not_supported`, `content_rejected`, `below_base`, `photo_required`, `read_at_in_future`, `pending_callback`, `no_writable_day`, `claimed_by_other`. `amountInWords` do backend sinh (AC24: "một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy").
+Mã lỗi xem trước / lưu: `no_open_missing_day`, `source_not_supported`, `content_rejected`, `below_base`, `photo_required`, `read_at_in_future`, `pending_callback`, `no_writable_day`, `claimed_by_other`. Hoàn tác: `day_reconciled`, `crawl_after_entry`. Crawl lại: `event_ended`, `past_day`, `closed`, `already_queued`.
+
+**Ngôn ngữ** (quy định 17/12): mọi thông điệp lỗi, `description` của callback và log trong code là mã tiếng Anh; câu tiếng Việt chỉ nằm ở locale FE. `amountInWords` do backend sinh (AC24: "một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy").
 
 ### 11.2 Màn hình admin
 
@@ -594,15 +605,17 @@ Test (bản sao dữ liệu prod trên staging cho P0b):
 | --- | --- |
 | Ghi số ngày cũ sai làm lệch thưởng | Kiểm từng ngày và kiểm tổng; `migrateHash`; hoàn tác; test so với backfill |
 | Vận hành nhập cao hơn thực tế | Ảnh, số bằng chữ, review, `lowerCrawl`, hoàn tác (PRD: sai đã chi thì vận hành chịu) |
-| Hoàn tác sau khi đã có crawl ghi số: phần view dồn sang lượt crawl kế tiếp | Ghi rõ ở màn hoàn tác; chờ PRD chốt (1.5) |
 | Ngày bị bỏ khi khoá đối soát quay lại ở lượt crawl kế tiếp (event đang chạy) | Chờ PRD chốt Q2 |
 | Thưởng mốc do đường khác sinh cùng lúc bị dời nhầm ngày | Chỉ dời thưởng của schema đã lọc, `createdAt ≥` lúc bắt đầu, chưa có `migrateHash` |
+| Dòng ngày kết thúc bị khoá đối soát trước khi xử lý | Hạn `dueDaysAfterEnd`, cờ Quá hạn, cảnh báo xác nhận khi tạo đối soát (7.5) |
+| Vận hành Crawl lại dòng ngày cũ làm mất ngày đó | Chỉ Crawl lại dòng hôm nay (6) |
 | Lỗi hàng loạt làm màn 3 rất dài | Gắn `incident`, ẩn mặc định; kỹ thuật bù bằng backfill, dòng tự đóng `has_view` |
 
 ## Lịch sử thay đổi
 
 | Phiên bản | Ngày | Nội dung |
 | --- | --- | --- |
+| 2.1 | 18/12/2026 | Theo review lượt cuối của anh Vĩnh (18/12): crawl thấp hơn `manualFloor` vẫn là ngày có view (`MarkSuccess`, đóng `has_view`); hạn SLA ngày kết thúc = `E_end + dueDaysAfterEnd` và cảnh báo xác nhận khi tạo đối soát; chặn hoàn tác khi đã có crawl ghi số sau lượt nhập; Instagram, Shopee nhập tay theo link; `minFailedLinks` 10; mã lỗi và `description` tiếng Anh; sửa tham chiếu 5.5 → 7.4. Thêm 3 điểm chặn chờ PO: Crawl lại chỉ dòng hôm nay, hạn ngày kết thúc, số làm tròn của nền tảng |
 | 2.0 | 15/12/2026 | Viết lại theo PRD 2.3: 3 màn (Thống kê, Danh sách request, Video chưa có view trong ngày); `crawl-missing-days` theo video × ngày với SLA theo đợt crawl đầu D+1; job quét 10 phút thay job 13:00; nhập tay cho cả event đang chạy, nội suy tới ngày đọc theo công thức backfill, bỏ duyệt 50%; chặn kết quả trễ theo giờ gửi; `manualFloor` cho crawl thấp hơn số nhập tay; review và hoàn tác bằng `bonus.approve`; chặn add-statistic cho event đã hết hạn; bỏ Crawl lại cả event × nguồn |
 | 1.5 | 14/12/2026 | Theo PRD 1.6, kiểm chéo nhiều vòng với code |
 | 1.0 | 14/12/2026 | Bản đầu |
