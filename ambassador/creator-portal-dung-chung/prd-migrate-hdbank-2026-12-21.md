@@ -5,10 +5,10 @@
 | Dự án | Ambassador – creator portal |
 | ADV | HDBank (`creator.hdbank.com.vn`, slug `hdbank`) |
 | Ngày | 21/12/2026 |
-| Phiên bản | 1.4 |
+| Phiên bản | 1.5 |
 | Trạng thái | Nháp, chờ review |
 | Code đối chiếu | `origin/release` của AT-Core/ambassador, commit `b1306521b` (10/12/2026) |
-| Tài liệu liên quan | [PRD migrate 01 ADV mẫu](prd-migrate-01-adv-mau-2026-09-25.md), [PRD mã nhân viên](../employee-code/prd-employee-code-2026-08-06.md), [PRD creator-app](../partner-app-config/prd-creator-app-2026-09-09.md) |
+| Tài liệu liên quan | [Phương án 2: giữ frontend riêng](prd-hdbank-giu-frontend-rieng-2026-12-21.md), [So sánh hai phương án](so-sanh-phuong-an-hdbank-2026-12-21.md), [PRD migrate 01 ADV mẫu](prd-migrate-01-adv-mau-2026-09-25.md), [PRD mã nhân viên](../employee-code/prd-employee-code-2026-08-06.md), [PRD creator-app](../partner-app-config/prd-creator-app-2026-09-09.md) |
 
 ## Tóm tắt
 
@@ -16,17 +16,17 @@ Trang HDBank Creator hiện chạy trên một bản frontend riêng (thư mục
 
 Đợt này đưa HDBank sang portal dùng chung.
 
-Yêu cầu chung: sau khi chuyển, mọi trang nhìn và chạy **như bản hiện tại**. Các điểm còn khác (mục 5.5, 5.6) đều là việc phải làm trước khi chuyển.
+Về giao diện: phần cấu hình được (logo, màu thương hiệu, nội dung, chân trang, trang Liên hệ, trang Q&A) giữ như bản hiện tại; phần không cấu hình được theo **chuẩn chung của portal**, không làm riêng cho HDBank (mục 5.5, 5.6, ảnh ở Phụ lục A). Phương án này áp dụng khi HDBank chấp nhận các điểm đó.
 
 | Mục | Nội dung |
 | --- | --- |
 | Lý do chính | HDBank cần chức năng **mã nhân viên**. Chức năng này đã có trên portal dùng chung, bản riêng của HDBank chưa có. Làm thêm vào bản riêng là làm hai lần một việc |
 | Lý do kèm theo | Bản riêng của HDBank còn 4 lỗi đã được sửa trên portal dùng chung, trong đó có một lỗi bảo mật (mục 1.2). Bản riêng còn chạy trên Node 14, phiên bản đã hết hỗ trợ |
-| Muốn đạt | `creator.hdbank.com.vn` chạy trên portal dùng chung, giữ nguyên dữ liệu, link cũ, đăng nhập, **giao diện và cách hiển thị số liệu**; có thêm mã nhân viên |
+| Muốn đạt | `creator.hdbank.com.vn` chạy trên portal dùng chung, giữ nguyên dữ liệu, link cũ, đăng nhập; có thêm mã nhân viên |
 | Cần chuẩn bị | Nhập bộ thông tin cấu hình của HDBank (mục 4) |
-| Phải làm thêm | 6 việc mà portal dùng chung chưa có (mục 5). Lớn nhất là **làm giao diện giống bản hiện tại** (5.5) và **trang cá nhân hiển thị như cũ** (5.6); thêm banner cảnh báo ngân sách, nút "Tải App HDBank" |
-| Giao diện | Đã dựng thử HDBank trên portal (môi trường dev) bằng đúng bộ cấu hình ở mục 4 và chụp so với trang thật. **Chỉ bằng cấu hình thì chưa ra được trang giống bản hiện tại**: cùng logo, màu, nội dung, nhưng khác bố cục banner, thứ tự các khối, màu tiêu đề, kiểu nút, khung chiến dịch… 18 điểm ở 5.5, ảnh ở Phụ lục A. Phải làm hết trước khi chuyển |
-| Creator sẽ thấy khác | Chỉ những thay đổi cố ý: bước khai mã nhân viên (HDBank yêu cầu), đăng TikTok bắt buộc hashtag cá nhân. (mục 6) |
+| Phải làm thêm | 4 việc mà portal dùng chung chưa có (5.1–5.4), trong đó 2 việc lớn: banner cảnh báo ngân sách và nút "Tải App HDBank" |
+| Giao diện | Đã dựng thử HDBank trên portal (môi trường dev) bằng đúng bộ cấu hình ở mục 4 và chụp so với trang thật. **Chỉ bằng cấu hình thì chưa ra được trang giống bản hiện tại**: cùng logo, màu, nội dung, nhưng khác bố cục banner, thứ tự các khối, màu tiêu đề, kiểu nút, khung chiến dịch… 18 điểm ở 5.5, ảnh ở Phụ lục A. Các điểm này giữ theo chuẩn chung, cần HDBank chấp nhận trước khi chuyển |
+| Creator sẽ thấy khác | Giao diện theo chuẩn chung ở các điểm trong 5.5; trang cá nhân kiểu mới, hiện tiền tạm tính (5.6); bước khai mã nhân viên; đăng TikTok bắt buộc hashtag cá nhân (mục 6) |
 
 ## 1. Hiện trạng
 
@@ -80,8 +80,7 @@ Ngoài ra bản HDBank còn thiếu vài sửa nhỏ: lỗi gọi API lặp khi 
 | Link cũ (`/hdbank/...`, mã QR, link đã chia sẻ) | Vào đúng trang |
 | Đăng nhập (Google, AccessTrade SSO, TikTok) | Chạy như cũ |
 | Trang HDBank trên portal | Đủ mọi thông tin ở mục 4, không còn chữ hay hình của ADV khác |
-| Giao diện | Chụp lại bộ ảnh Phụ lục A (và các trang cần đăng nhập) trên portal: không còn điểm khác nào trong 18 điểm ở 5.5 |
-| Hỗ trợ creator | Không phát sinh ticket về giao diện hay số liệu hiển thị khác trong 2 tuần sau khi chuyển |
+| Giao diện | Phần cấu hình được hiển thị đúng như bản hiện tại; các điểm khác ở 5.5, 5.6 đã được HDBank chấp nhận |
 | Mã nhân viên | Bật được cho HDBank; chiến dịch dành cho nhân viên chặn đúng người |
 | Gián đoạn khi chuyển | ≤ 15 phút; quay lại bản cũ ≤ 30 phút |
 
@@ -89,7 +88,8 @@ Ngoài ra bản HDBank còn thiếu vài sửa nhỏ: lỗi gọi API lặp khi 
 
 **Trong phạm vi**
 - Nhập cấu hình HDBank trên portal (mục 4).
-- Làm các việc còn thiếu trên portal (mục 5), gồm làm giao diện giống bản hiện tại (5.5) và trang cá nhân như cũ (5.6).
+- Làm 4 việc còn thiếu trên portal (5.1–5.4).
+- Gửi HDBank danh sách điểm giao diện khác (5.5, 5.6) và ảnh so sánh (Phụ lục A) để chấp nhận.
 - Bật mã nhân viên cho HDBank (mục 7).
 - Trỏ `creator.hdbank.com.vn` sang portal; đối chiếu bản cũ và bản mới; quay lại được khi lỗi (mục 9).
 
@@ -97,6 +97,7 @@ Ngoài ra bản HDBank còn thiếu vài sửa nhỏ: lỗi gọi API lặp khi 
 - Chức năng affiliate cho HDBank: tắt.
 - Code không còn dùng của bản HDBank, không mang sang: trang `pages/contract` (đường dẫn `/hop-dong-dien-tu` thực tế mở trang eKYC), màn quản lý thẻ ngân hàng `user-cards`/`manage-bank-card`, một số hook không ai gọi; các thư viện khai báo nhưng không dùng (`@adjustcom/adjust-web-sdk`, `zmp-sdk`, `@typeform/embed-react`, `socket.io-client`, `qrcode.react`, `helmet`).
 - Gắn WAF: làm theo kế hoạch riêng với HDBank, ở đây chỉ phối hợp thời điểm.
+- Làm riêng cho HDBank các điểm giao diện không cấu hình được (5.5) và trang cá nhân kiểu cũ (5.6).
 
 ## 4. Thông tin cần cấu hình để có trang HDBank đúng
 
@@ -121,7 +122,7 @@ Mọi thay đổi ở **Cấu hình ứng dụng** áp ngay lên trang đang ch�
 | Tên ADV | HDBank Creator | Đối tác → sửa HDBank → ô **Tên** | Hiện ở tiêu đề tab, popup đăng nhập ("Đăng nhập để tham gia …"), mục "Về …" |
 | Slug | `hdbank` | Đối tác → sửa HDBank → ô **Slug** | **Giữ nguyên.** Đổi slug là link cũ hỏng |
 | Tên miền | `creator.hdbank.com.vn` | Đối tác → sửa HDBank → ô **Allow domains** | Chỉ tên miền: không `https://`, không `/` ở cuối. Thiếu ô này thì trang không nhận ra HDBank và đăng nhập TikTok bị chặn chuyển về |
-| Website chính thức | `https://hdbank.com.vn` | Cấu hình ứng dụng → tab **Nội dung** → ô **Website chính thức** | Portal dùng cho mục menu "Về HDBank"; bản cũ không có mục này, phải ẩn đi (5.5, điểm G7) |
+| Website chính thức | `https://hdbank.com.vn` | Cấu hình ứng dụng → tab **Nội dung** → ô **Website chính thức** | Portal dùng cho mục menu "Về HDBank"; bản cũ không có mục này (5.5, điểm G7) |
 
 ### 4.2 Hình ảnh và giao diện
 
@@ -150,7 +151,7 @@ Mọi thay đổi ở **Cấu hình ứng dụng** áp ngay lên trang đang ch�
 | Khối chiến dịch | Tiêu đề "HDBANK CREATOR CHALLENGE"; nền dải đỏ sang vàng 180°: `#DA2128` tới 63%, `#F9A51A` 92%, `#FFC10E` 97% | tab **Bố cục** → khối "② Chiến dịch" → **Tiêu đề khối**, nền Section 2 |
 | Ảnh nền chân trang | `hdbank/src/assets/images/new/footer_v2.png` (dải trang trí góc trái) | tab **Bố cục** → khối "④ Chân trang" → **Ảnh nền chân trang** |
 
-> **Lưu ý về màu:** portal dùng **một màu chính** cho cả tiêu đề, menu đang chọn, nút và số nổi bật. Bản HDBank dùng hai màu: **đỏ `#DA2128`** cho tiêu đề khối ("Giới thiệu", "Mốc nhận thưởng") và **vàng/cam** cho nút. Đặt màu chính là đỏ thì nút cũng đỏ; khai "Dải màu chính" màu đỏ thì nút "Tham gia ngay" ở đầu trang cũng chuyển đỏ. Vì vậy cấu hình trên chọn cam cho tất cả, tiêu đề khối sẽ là cam thay vì đỏ. Muốn đúng như cũ phải làm thêm (5.5, điểm G4).
+> **Lưu ý về màu:** portal dùng **một màu chính** cho cả tiêu đề, menu đang chọn, nút và số nổi bật. Bản HDBank dùng hai màu: **đỏ `#DA2128`** cho tiêu đề khối ("Giới thiệu", "Mốc nhận thưởng") và **vàng/cam** cho nút. Đặt màu chính là đỏ thì nút cũng đỏ; khai "Dải màu chính" màu đỏ thì nút "Tham gia ngay" ở đầu trang cũng chuyển đỏ. Vì vậy cấu hình trên chọn cam cho tất cả, tiêu đề khối sẽ là cam thay vì đỏ. Đây là một trong các điểm theo chuẩn chung (5.5, điểm G4).
 
 ### 4.3 Nội dung
 
@@ -222,7 +223,7 @@ Portal và bản HDBank dùng **chung một backend và cơ sở dữ liệu**, 
 
 ## 5. Phần còn thiếu: phải làm thêm trên portal dùng chung
 
-Sáu việc dưới đây bản HDBank đang có mà portal chưa có. Tất cả **bắt buộc xong trước khi chuyển**. Tất cả làm dưới dạng **tuỳ chọn theo ADV**: HDBank bật, ADV khác mặc định tắt, không viết cứng gì của HDBank vào code.
+Bốn việc 5.1–5.4 dưới đây bản HDBank đang có mà portal chưa có, phải làm trước khi chuyển. Tất cả làm dưới dạng **tuỳ chọn theo ADV**: HDBank bật, ADV khác mặc định tắt, không viết cứng gì của HDBank vào code. Mục 5.5, 5.6 liệt kê phần giao diện giữ theo chuẩn chung, không làm.
 
 | # | Việc | Mức độ | Backend |
 | --- | --- | --- | --- |
@@ -230,8 +231,8 @@ Sáu việc dưới đây bản HDBank đang có mà portal chưa có. Tất c�
 | 5.2 | Nút "Tải App HDBank" | Lớn | Thêm trường cấu hình |
 | 5.3 | Giờ làm việc trên trang Liên hệ | Nhỏ | Thêm trường cấu hình |
 | 5.4 | Sửa chữ "Phát Đạt creator" viết cứng | Nhỏ | Không |
-| 5.5 | Giao diện chưa làm giống được bằng cấu hình (18 điểm) | Lớn | Thêm trường cấu hình cho từng tuỳ chọn |
-| 5.6 | Trang cá nhân và hình mốc thưởng hiển thị như cũ | Lớn | Không, dữ liệu đã có (`pointTotal`) |
+| 5.5 | Giao diện không cấu hình được (18 điểm) | Không làm, theo chuẩn chung | |
+| 5.6 | Trang cá nhân và hình mốc thưởng | Không làm, theo chuẩn chung | |
 
 ### 5.1 Banner cảnh báo ngân sách
 
@@ -282,13 +283,13 @@ Trang chỉ nhận **phần trăm** ngân sách đã dùng, không nhận số t
 
 Hộp thoại liên kết Threads của portal (`account/management/components/threads-modal`) đang viết cứng chữ "Phát Đạt creator". Chuyển sang thì creator HDBank sẽ thấy tên ADV khác. Sửa thành tên ADV lấy từ cấu hình. Lỗi này ảnh hưởng mọi ADV trên portal, không riêng HDBank.
 
-### 5.5 Giao diện chưa làm giống được bằng cấu hình
+### 5.5 Giao diện không cấu hình được: theo chuẩn chung
 
 **Đã làm gì:** ngày 21/12/2026 dựng HDBank trên portal ở môi trường dev (`ncb-bank.demo.accesstrade.click`), nhập toàn bộ cấu hình ở mục 4 bằng chính logo, ảnh, chữ, màu của bản HDBank, tạo một chiến dịch giống chiến dịch "Tiết kiệm tỷ phú" đang chạy. Sau đó chụp nguyên trang và đo kiểu chữ, màu, kích thước của từng vùng, so với trang thật `creator.hdbank.com.vn` ở cùng khổ màn hình (máy tính 1440 px, điện thoại 390 px). Ảnh ở **Phụ lục A**.
 
-**Kết luận:** nội dung, logo, màu thương hiệu, chân trang, trang Liên hệ, trang Q&A đã đúng. Nhưng **nhìn tổng thể vẫn là giao diện của portal**, không phải giao diện HDBank creator đang dùng: khác bố cục banner, thứ tự các khối, màu tiêu đề, kiểu nút, khung chiến dịch. Admin không có ô nào để chỉnh những điểm này. **Phải làm hết 18 điểm** dưới đây thì trang mới giống bản hiện tại.
+**Kết luận:** nội dung, logo, màu thương hiệu, chân trang, trang Liên hệ, trang Q&A đã đúng. Nhưng **nhìn tổng thể vẫn là giao diện của portal**, không phải giao diện HDBank creator đang dùng: khác bố cục banner, thứ tự các khối, màu tiêu đề, kiểu nút, khung chiến dịch. Admin không có ô nào để chỉnh những điểm này; chúng giữ theo chuẩn chung của portal. Danh sách dưới đây là những gì HDBank và creator sẽ thấy khác.
 
-Cột "Mức ảnh hưởng" dùng để xếp thứ tự làm, không phải để bỏ bớt: **Cao** là nhìn qua là thấy khác, làm trước; **Thấp** là phải để ý mới thấy.
+Cột "Mức ảnh hưởng": **Cao** là nhìn qua là thấy khác; **Thấp** là phải để ý mới thấy.
 
 Các điểm khác, xếp theo trang. Cột "Ảnh" trỏ tới cặp ảnh ở Phụ lục A.
 
@@ -325,13 +326,13 @@ Các điểm khác, xếp theo trang. Cột "Ảnh" trỏ tới cặp ảnh ở 
 | G17 | Trang Q&A | Hình minh hoạ "BẠN HỎI? HDBANK TRẢ LỜI" bên trái, câu hỏi bên phải | Chỉ có danh sách câu hỏi, trải hết bề ngang | A4 | Thấp |
 | G18 | Chân trang | "Bản quyền © 2025"; hotline viết liền "19006060" | "Bản quyền © 2026" (portal tự lấy năm hiện tại); "1900 6060" | A1 | Thấp |
 
-**Yêu cầu:** làm hết G1–G18 dưới dạng tuỳ chọn theo ADV (mỗi điểm thêm ô hoặc phương án trên admin, mặc định giữ giao diện portal hiện nay cho các ADV khác). Không viết cứng HDBank vào portal. Công: chờ dev ước lượng theo danh sách này.
+**Không làm riêng cho HDBank.** Trong danh sách, G9 (nút "Tải App HDBank") và một phần G16 (giờ làm việc) được xử lý ở 5.2, 5.3. Điểm nào HDBank không chấp nhận thì ghi nhận, ước lượng riêng và làm dạng tuỳ chọn theo ADV.
 
 **Chưa so được, phải chụp thêm:** các trang cần đăng nhập (popup đăng nhập, trang cá nhân, đăng bài, eKYC, mã số thuế, tài khoản ngân hàng, thông báo) và khối chiến dịch khi có đủ 6 chiến dịch. Dùng một tài khoản creator thử trên cả hai bản. Điểm khác tìm thêm được ghi tiếp vào bảng trên.
 
-**Tiêu chí chấp nhận:** chụp lại bộ ảnh ở Phụ lục A (và các trang cần đăng nhập) trên môi trường nghiệm thu, đặt cạnh ảnh bản cũ: không còn điểm khác nào trong bảng.
+**Tiêu chí chấp nhận:** HDBank chấp nhận danh sách điểm khác, sau khi đã bổ sung các trang cần đăng nhập.
 
-### 5.6 Trang cá nhân và hình mốc thưởng hiển thị như cũ
+### 5.6 Trang cá nhân và hình mốc thưởng: theo chuẩn chung
 
 **Bản HDBank đang có:**
 - Trang cá nhân có hai tab "Tiến trình" và "Danh sách bài đăng".
@@ -340,18 +341,18 @@ Các điểm khác, xếp theo trang. Cột "Ảnh" trỏ tới cặp ảnh ở 
 
 **Portal dùng chung:** trang cá nhân kiểu mới (cột trái chọn ADV/chiến dịch, bảng theo nguồn, mốc thưởng); khối thống kê hiện **tiền tạm tính** (đã đối soát, chờ đối soát, từ `cashTotal`); mốc thưởng dùng một biểu tượng chung.
 
-**Cần làm:**
-- Thêm tuỳ chọn theo ADV cho trang cá nhân hiển thị kiểu cũ: hai tab, khối thống kê theo lượt xem lấy từ `pointTotal`. Backend đã trả `pointTotal`, không phải sửa.
-- Thêm ô tải ảnh mốc thưởng theo mức trên admin; HDBank dùng lại 4 ảnh của bản cũ.
+**Không làm riêng cho HDBank.** Creator HDBank dùng trang cá nhân kiểu mới của portal. Số liệu không đổi, chỉ khác cách trình bày: thấy thêm tiền tạm tính thay vì chỉ thấy lượt xem.
 
-**Tiêu chí chấp nhận:** cùng một tài khoản creator HDBank, trang cá nhân trên portal và trên bản cũ hiện cùng các con số, cùng nhãn, cùng bố cục; ADV khác không bật tuỳ chọn thì giữ trang cá nhân kiểu mới.
+**Tiêu chí chấp nhận:** HDBank chấp nhận trang cá nhân kiểu mới.
 
-## 6. Thay đổi creator sẽ thấy (cố ý)
+## 6. Creator HDBank sẽ thấy khác
 
 Ngoài các thay đổi dưới đây, creator không thấy gì khác so với bản hiện tại.
 
 | Thay đổi | Bản HDBank hiện nay | Sau khi chuyển | Ghi chú |
 | --- | --- | --- | --- |
+| Giao diện | Bản HDBank riêng | Theo chuẩn chung ở 18 điểm trong 5.5 | Cần HDBank chấp nhận |
+| Trang cá nhân | Hai tab, chỉ hiện lượt xem | Kiểu mới, hiện tiền tạm tính (5.6) | Cần HDBank chấp nhận |
 | Mã nhân viên | Không có | Lần đầu đăng nhập sau khi bật, creator được hỏi có phải nhân viên HDBank không và nhập mã | HDBank yêu cầu tính năng này, mục 7 |
 | Đăng bài TikTok | Không bắt hashtag cá nhân | **Bắt buộc** hashtag cá nhân, trừ video lấy từ kênh TikTok đã liên kết | Thông báo creator trước ngày áp dụng |
 | Hotline trang Liên hệ | "1900 6060 (24/7)" | "1900 6060" | Đã chấp nhận (mục 4.3) |
@@ -388,7 +389,7 @@ Trước khi chuyển, chạy song song hai bản trên cùng một tài khoản
 | Link cũ | `/hdbank`, `/hdbank/<slug>`, và các trang con `chi-tiet`, `bai-dang`, `the-le`, `huong-dan`, `trang-ca-nhan` |
 | Đo lường | GTM ghi nhận lượt truy cập trên bản mới |
 
-**Tiêu chí chấp nhận:** không sai khác về số liệu; không sai khác về hiển thị ngoài các thay đổi cố ý ở mục 6.
+**Tiêu chí chấp nhận:** không sai khác về số liệu; không sai khác về hiển thị ngoài các điểm đã liệt kê ở mục 6.
 
 ## 9. Chuyển và quay lại
 
@@ -398,15 +399,15 @@ Trước khi chuyển, chạy song song hai bản trên cùng một tài khoản
 - Chuyển ngoài giờ cao điểm, không vào thứ Sáu, có người trực.
 - Giữ nguyên bản riêng đang chạy, sẵn sàng trỏ lại; diễn tập quay lại trên môi trường nghiệm thu trước. Quay lại ≤ 30 phút.
 - Không trùng thời điểm với thay đổi phía HDBank (ví dụ gắn WAF), để nếu lỗi thì biết do bên nào.
-- Theo dõi 48 giờ sau khi chuyển: lỗi trang, đăng nhập, nộp bài, và ticket của creator nhắc tới giao diện.
+- Theo dõi 48 giờ sau khi chuyển: lỗi trang, đăng nhập, nộp bài, ticket của creator.
 
 ## 10. Rủi ro
 
 | Rủi ro | Ảnh hưởng | Cách giảm |
 | --- | --- | --- |
-| Còn điểm giao diện khác chưa phát hiện | Creator thấy trang khác bản hiện tại | Chụp so đủ mọi trang, kể cả trang cần đăng nhập (5.5); người kiểm không biết trước bên nào là bản nào |
+| HDBank không chấp nhận một số điểm giao diện khác | Phải làm thêm, trễ ngày chuyển | Gửi danh sách 5.5, 5.6 và Phụ lục A sớm; bổ sung các trang cần đăng nhập trước khi gửi |
 | Có thông tin của HDBank mà cấu hình portal chưa có chỗ nhập | Phải viết cứng hoặc trễ | Đã rà ở mục 4, phần thiếu nằm ở mục 5; phát hiện thêm thì ghi nhận và ước lượng, không viết cứng |
-| Creator bất ngờ vì bị bắt hashtag cá nhân, bị hỏi mã nhân viên | Khiếu nại, ticket hỗ trợ | Thông báo trước ngày bật, kèm câu hỏi thường gặp |
+| Creator bất ngờ vì giao diện, trang cá nhân hiện tiền, bị bắt hashtag cá nhân, bị hỏi mã nhân viên | Khiếu nại, ticket hỗ trợ | Thông báo trước ngày bật, kèm câu hỏi thường gặp |
 | Có dạng link cũ ngoài danh sách ở mục 8 | Link báo không tìm thấy trang | Lấy danh sách link thực tế từ GTM, log 30 ngày trước khi chuyển và kiểm hết |
 | Portal thay đổi trong lúc đối chiếu | Phải đối chiếu lại | Chốt một phiên bản để nghiệm thu |
 | Mô tả nháp của chiến dịch hiện ra trang (4.7) | Creator thấy nội dung chưa hoàn chỉnh | Rà mô tả 6 chiến dịch trước ngày chuyển |
@@ -419,6 +420,7 @@ Trước khi chuyển, chạy song song hai bản trên cùng một tài khoản
 | N2 | HDBank có danh sách mã nhân viên để nhập và bắt kiểm tra không? | Creator tự khai, không bật "Chỉ chấp nhận mã đã cấp" |
 | N3 | Chiến dịch nào chỉ dành cho nhân viên? | Chưa đánh dấu chiến dịch nào |
 | N4 | Thời điểm chuyển so với lịch gắn WAF của HDBank | Tách hai mốc, chuyển nền tảng sau khi WAF ổn định |
+| N5 | HDBank chấp nhận các điểm giao diện khác (5.5) và trang cá nhân kiểu mới (5.6) | Chưa chuyển khi chưa có chấp nhận |
 
 ## 12. Lịch sử thay đổi
 
@@ -429,6 +431,7 @@ Trước khi chuyển, chạy song song hai bản trên cùng một tài khoản
 | 1.2 | 21/12/2026 | Mục 4, 5, 7 ghi chỗ nhập theo đường đi trên admin (menu → tab → tên ô) thay cho tên trường kỹ thuật; thêm bảng các màn admin dùng tới; thêm công tắc Hợp đồng điện tử; ghi chú hai bài điều khoản phải đảo mã khi nhập |
 | 1.3 | 21/12/2026 | Dựng thử HDBank trên portal ở dev, chụp so với bản thật. Thêm 5.5 (18 điểm giao diện cấu hình chưa làm được) và Phụ lục A (6 cặp ảnh); bổ sung 4.2 theo cách nhập đã thử (ảnh không nhận `.webp`, lưu ý màu, nền thẻ số liệu, biểu tượng, nền chân trang); điền link mạng xã hội; thêm 4.7 Chiến dịch; GTM chỉ nhập ở môi trường chính thức |
 | 1.4 | 21/12/2026 | Yêu cầu giao diện giữ như bản hiện tại: 5.5 thành việc bắt buộc; thêm 5.6 trang cá nhân và hình mốc thưởng như cũ; mục 6 chỉ còn thay đổi cố ý; viết lại mục 9; bỏ mục Kế hoạch; thay mục câu hỏi bằng "Việc cần chốt"; thêm bộ ảnh cấu hình `assets/hdbank-config/` |
+| 1.5 | 21/12/2026 | Phương án này áp dụng khi HDBank chấp nhận giao diện theo chuẩn chung: 5.5, 5.6 chuyển thành danh sách điểm khác cần HDBank chấp nhận, không làm riêng; phạm vi còn 5.1–5.4; mục 6, 10, 11 cập nhật theo; thêm link sang phương án 2 và file so sánh |
 
 ## Phụ lục A. Ảnh so sánh bản HDBank hiện nay và portal
 
