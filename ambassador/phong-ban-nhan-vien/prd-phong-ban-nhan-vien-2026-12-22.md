@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.0 — bản đầu
+**Version:** 1.1 — đối chiếu PRD V3 Gen Green
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -33,7 +33,8 @@ Chỉ đi khác ở ba loại tình huống, ghi rõ lý do tại chỗ:
 - Gen Green PRD V1 (popup, nơi làm việc 3 cấp, xác minh thủ công): [../../gen-green/registration-grouping/prd-registration-v1-2026-04-12.md](../../gen-green/registration-grouping/prd-registration-v1-2026-04-12.md)
 - Gen Green PRD V2 (employee registry, import): [../../gen-green/registration-grouping/prd-registration-v2-2026-04-12.md](../../gen-green/registration-grouping/prd-registration-v2-2026-04-12.md)
 - Gen Green logic import cho người không làm kỹ thuật: [../../gen-green/registration-grouping/overview-v2-import-logic.md](../../gen-green/registration-grouping/overview-v2-import-logic.md)
-- Gen Green V3: [../../gen-green/registration-grouping/overview-v3.md](../../gen-green/registration-grouping/overview-v3.md)
+- Gen Green PRD V3 (lọc/cột tab Nội dung, Creator, export, suy phòng ban + phạm vi rà soát): [../../gen-green/registration-grouping/prd-registration-v3-2026-04-30.md](../../gen-green/registration-grouping/prd-registration-v3-2026-04-30.md)
+- Gen Green V3 tổng quan: [../../gen-green/registration-grouping/overview-v3.md](../../gen-green/registration-grouping/overview-v3.md)
 - PRD Mã nhân viên Ambassador (nền của PRD này): [../employee-code/prd-employee-code-2026-08-06.md](../employee-code/prd-employee-code-2026-08-06.md)
 - Code nguồn: `Vin-VCreator/vcreator`, nhánh `develop` @`2041d524` (29/09/2026)
 - Code đích: `AT-Core/ambassador`, nhánh `release` @`bff5c8aea` (18/12/2026)
@@ -386,7 +387,8 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `invalid` (Lỗi định dạng), `no_match` (Không khớp).
 
 - Thứ tự mặc định theo mức ảnh hưởng: Xung đột → Điều chuyển → Cập nhật hồ sơ → Nghi ngờ nghỉ → Tự động duyệt → Thêm mới → Không khớp → Không đổi → Lỗi định dạng.
-- **Rà soát nghỉ việc**: bản ghi `active` của đối tác trong phạm vi rà soát mà vắng trong file. Phạm vi lấy cấp nhỏ nhất đã chọn (cơ sở → công ty → thương hiệu); để trống thì lấy các cơ sở có mặt trong file.
+- **Rà soát nghỉ việc**: bản ghi `active` của đối tác trong phạm vi rà soát mà vắng trong file. Phạm vi lấy cấp nhỏ nhất đã chọn (cơ sở → công ty → thương hiệu); để trống thì lấy các cơ sở có mặt trong file. Không dòng nào suy ra được cơ sở (phạm vi rỗng) → không đánh dấu ai nghỉ việc (V3 FR-V3-019). Phạm vi đã chốt lưu vào đợt import để bước áp dụng dùng lại.
+- Trang xem trước hiện dòng **"Phạm vi rà soát nghỉ việc: {tên các cấp}"** khi bật rà soát, để admin biết phạm vi cuối cùng.
 - Có "Nghi ngờ nghỉ" → hiện checkbox **"Xác nhận lên lịch nghỉ việc {n} nhân viên"**. Không tick thì bỏ qua nhóm này khi áp dụng.
 - Đợt đã áp dụng / huỷ / hoàn tác: trang vẫn xem được (chế độ chỉ đọc), ẩn Apply, hiện nhãn trạng thái.
 
@@ -394,6 +396,8 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 - [ ] Bộ hai file mẫu của Gen Green (đổi đơn vị sang danh mục đối tác test) ra đúng số đếm từng loại như `README.md` Gen Green
 - [ ] Tài khoản của đối tác khác trùng SĐT → không ảnh hưởng kết quả
 - [ ] Rà soát tắt → không có dòng "Nghi ngờ nghỉ"
+- [ ] Bật rà soát, không chọn phạm vi, file chỉ có cơ sở của thương hiệu A → nhân viên thương hiệu B không bị đánh dấu "Nghi ngờ nghỉ"
+- [ ] Bật rà soát, mọi dòng lỗi đơn vị → 0 dòng "Nghi ngờ nghỉ", trang hiện phạm vi rỗng
 
 **Dependencies:** FR-009
 
@@ -518,6 +522,8 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 **Business Rules:**
 - Bộ lọc 3 cấp chỉ hiện khi đã chọn một đối tác (danh mục theo đối tác).
 - "Cơ sở làm việc" hiển thị `Thương hiệu · Công ty · Cơ sở`, bỏ cấp trống; không phải nhân viên → "—".
+- "Phân loại" 3 giá trị như V3 (FR-V3-002): `employee` → "Cán bộ/Nhân viên", `not_employee` → "Không phải là nhân viên", `not_verify` hoặc chưa có → "Chưa khai báo" (chữ sẵn có của Ambassador cho trạng thái này, thay "Chưa phân loại" của Gen Green).
+- Lọc Phân loại: "Cán bộ/Nhân viên" = `employee`; "Không phải là nhân viên" = `not_employee` (không gồm người chưa khai báo, như V3 FR-V3-006). Tab Creator đã có cột trạng thái nhân viên riêng nên không gộp phân loại vào cột "Cơ sở làm việc" như V3 FR-V3-007.
 - Tab Nội dung lọc hai bước như Gen Green: tìm `user-partners` khớp trước rồi lọc nội dung theo danh sách người đó (`content.go:1035`).
 - Thống kê nhân viên lọc theo phòng ban **hiện tại** của nhân viên, cùng nguyên tắc phân loại theo trạng thái hiện tại của màn này (`staff_statistic.go:50`).
 
@@ -736,7 +742,7 @@ Không có. Mọi điểm chưa có yêu cầu đã chọn mặc định ở m�
 
 ## 16. Trạng thái triển khai
 
-Chưa bắt đầu. Sau khi PRD được duyệt: tech spec → code.
+Đang code trên nhánh `feat/staff-workplace-department` (cắt từ `release`): backend danh mục + gắn phòng ban, admin FE xong; import, lọc/xuất, app người dùng đang làm.
 
 ---
 
@@ -745,3 +751,4 @@ Chưa bắt đầu. Sau khi PRD được duyệt: tech spec → code.
 | Version | Ngày | Nội dung |
 |---|---|---|
 | 1.0 | 2026-12-22 | Bản đầu: clone đủ V1 + V2 + phần phòng ban của V3 Gen Green, gắn theo đối tác |
+| 1.1 | 2026-12-23 | Đối chiếu PRD V3 Gen Green: phạm vi rà soát rỗng thì không đánh dấu ai, trang xem trước hiện phạm vi; "Phân loại" 3 giá trị và luật lọc; thêm link PRD V3 |
