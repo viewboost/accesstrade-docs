@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.2 — theo review chị Huyền 23/12
+**Version:** 1.3 — phòng ban 1 cấp (anh Vĩnh chốt 23/12)
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -14,7 +14,7 @@
 
 PRD clone tính năng **phân nhóm nhân viên theo nơi làm việc** của Gen Green (repo vcreator) sang Ambassador. Ba phần:
 
-1. **Danh mục phòng ban 3 cấp** theo từng đối tác: Thương hiệu → Công ty → Cơ sở/Bộ phận.
+1. **Danh mục phòng ban** theo từng đối tác: một danh sách phẳng (mã + tên). Gen Green dùng 3 cấp Thương hiệu → Công ty → Cơ sở vì Vin có nhiều đơn vị; mỗi đối tác Ambassador là một ADV nên chỉ cần một cấp, tương ứng cấp Cơ sở/Bộ phận của Gen Green.
 2. **Gắn phòng ban cho nhân viên**: theo mã nhân viên trong danh sách HR; Admin sửa tay, xem, lọc, xuất theo phòng ban; bài nộp lưu phòng ban lúc nộp.
 3. **Danh sách nhân viên do HR cung cấp** (employee registry): import Excel có xem trước, tự khớp tài khoản, phát hiện điều chuyển và nghỉ việc, gỡ tư cách nhân viên sau thời gian chờ.
 
@@ -45,11 +45,9 @@ Chỉ đi khác ở ba loại tình huống, ghi rõ lý do tại chỗ:
 
 | Thuật ngữ | Định nghĩa |
 |---|---|
-| Phòng ban / Nơi làm việc | Vị trí của nhân viên trong cây 3 cấp của một đối tác. Gen Green gọi là *workplace* |
-| Cấp 1 — Thương hiệu | `workplace-brands`. Ví dụ FE Credit: Khối Kinh doanh, Khối Vận hành |
-| Cấp 2 — Công ty | `workplace-companies`, thuộc một thương hiệu. Không bắt buộc |
-| Cấp 3 — Cơ sở/Bộ phận | `workplace-units`, thuộc một thương hiệu, có thể thuộc một công ty |
-| Danh sách nhân viên (employee registry) | Danh sách chính thức do HR đối tác gửi: mã NV, họ tên, SĐT, đơn vị. Nguồn sự thật để xác minh nhân viên |
+| Phòng ban | Đơn vị làm việc của nhân viên trong một đối tác, một cấp (collection `departments`). Tương ứng cấp 3 Cơ sở/Bộ phận của Gen Green (*workplace unit*) |
+| Chưa phân phòng ban | Nhân viên (`employee`) chưa có phòng ban: mã không có trong danh sách hoặc bản ghi thiếu phòng ban |
+| Danh sách nhân viên (employee registry) | Danh sách chính thức do HR đối tác gửi: mã NV, họ tên, SĐT, phòng ban. Nguồn sự thật để xác minh nhân viên |
 | Đợt import | Một lần upload file danh sách nhân viên. Trạng thái: đang xử lý → xem trước → áp dụng / huỷ / hoàn tác |
 | Xem trước (dry-run preview) | Bước tính sẵn mọi thay đổi trước khi ghi, để Admin kiểm rồi mới bấm Áp dụng |
 | Hoàn tác (rollback) | Đảo ngược các thay đổi một đợt import đã áp dụng |
@@ -67,13 +65,13 @@ Ambassador đã biết ai là nhân viên (PRD Mã nhân viên), nhưng chưa bi
 Gen Green đã giải bài này. PRD này đưa sang Ambassador, gắn theo từng đối tác.
 
 ```
-Admin đối tác ──► Danh mục phòng ban 3 cấp (theo đối tác)
+Admin đối tác ──► Danh mục phòng ban (theo đối tác, 1 cấp)
                       │
 HR đối tác ──► Import danh sách nhân viên ──► Xem trước 9 loại thay đổi ──► Áp dụng
                       │                                                        │
 Người dùng ──► Xác nhận nhân viên: nhập mã ──► khớp danh sách theo mã ─┤
                                                                                ▼
-                            user-partners: statusStaff, staffCode, phòng ban 3 cấp
+                            user-partners: statusStaff, staffCode, phòng ban
                                                                                │
 Admin vận hành ◄── Lọc / cột / xuất theo phòng ban ở tab Creator, Nội dung, Thống kê nhân viên
 ```
@@ -106,7 +104,8 @@ Admin vận hành ◄── Lọc / cột / xuất theo phòng ban ở tab Creat
 ### 2.2 Hai khác biệt bắt buộc do kiến trúc
 
 1. **Gen Green một đơn vị, Ambassador nhiều đối tác.** Gen Green lưu nơi làm việc trên `users` và danh mục dùng chung toàn hệ thống. Ambassador mỗi đối tác một sơ đồ tổ chức, một người có thể là nhân viên của đối tác này mà không phải của đối tác kia. Vì vậy:
-   - Danh mục 3 cấp, danh sách nhân viên, đợt import đều có trường `partner`.
+   - Danh mục phòng ban, danh sách nhân viên, đợt import đều có trường `partner`.
+   - Mỗi đối tác là một ADV → danh mục chỉ một cấp (anh Vĩnh chốt 23/12).
    - Phòng ban của người dùng lưu trên `user-partners`, cạnh `statusStaff` và `staffCode`.
    - Mã (`code`) của phòng ban và mã nhân viên chỉ cần duy nhất **trong một đối tác**.
 2. **Gen Green phân quyền bằng tài khoản root, Ambassador dùng RBAC theo đối tác.** Mọi thao tác Gen Green chặn bằng `IsRoot` ở đây thành quyền RBAC riêng, và admin chỉ thấy đối tác trong phạm vi của mình (`StaffInfo.IsAllowPartner`).
@@ -130,15 +129,15 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 | 1 | Thông báo gửi **hai lần** khi áp dụng import: hàm xác minh đã gửi, bước áp dụng gửi thêm | `pkg/admin/service/user.go:756,896` và `employee_registry_apply.go:228,249,333` | Gửi một lần cho mỗi thay đổi |
 | 2 | Cron dọn bản xem trước lọc theo `createdAt`, nhưng `import-changes` chỉ có `timestamp` → không dọn được gì | `staff_removal_cron.go:95`, `model/mg/import_history.go:64-82` | Lọc theo đúng trường thời gian |
 | 3 | Hoàn tác bỏ sót `registry_updated` và bản ghi bị kết thúc ngay; nút Hoàn tác trên UI bị tắt cứng | `employee_registry_rollback.go`, `admin/src/pages/employee-registry/imports/components/table.tsx:149` | Hoàn tác đủ mọi loại thay đổi; bật nút |
-| 4 | Đổi mã/tên thương hiệu, công ty không cập nhật tên đã lưu trên người dùng và danh sách nhân viên | `workplace_brand.go:103-214`, `workplace_company.go:178` | Đổi tên thì cập nhật cả tên đã lưu (FR-002) |
-| 5 | Bộ lọc thương hiệu ở trang danh sách nhân viên **ghi cứng** 6 thương hiệu của Vin | `admin/src/pages/employee-registry/components/filter.tsx:8-17` | Đọc từ danh mục của đối tác |
+| 4 | Đổi mã/tên danh mục không cập nhật tên đã lưu trên người dùng và danh sách nhân viên | `workplace_brand.go:103-214`, `workplace_company.go:178` | Đổi mã/tên phòng ban thì cập nhật cả tên đã lưu (FR-002) |
+| 5 | Bộ lọc thương hiệu ở trang danh sách nhân viên **ghi cứng** 6 thương hiệu của Vin | `admin/src/pages/employee-registry/components/filter.tsx:8-17` | Bộ lọc phòng ban đọc từ danh mục của đối tác |
 | 6 | Cron gỡ nhân viên chạy song song nếu có nhiều pod | PRD V2 Known Limitations #5 | Khoá Redis cho cron (NFR-003) |
 
 ### 2.5 Những gì KHÔNG thêm vào
 
-- **Cờ `hasLayer2`/`hasLayer3` trên thương hiệu.** PRD Gen Green có nhưng code không làm: cấp 2/3 hiện khi thương hiệu có dữ liệu con. Ambassador theo code.
+- **Cấp Thương hiệu, Công ty và cờ `hasLayer2`/`hasLayer3`.** Ambassador chỉ một cấp phòng ban.
 - **Giá trị `"other"` ở backend.** Code Gen Green không có. Lựa chọn "Khác" là một bản ghi bình thường do Admin tạo.
-- **Cờ bật riêng cho phòng ban.** Phòng ban hiện khi đối tác bật mã nhân viên **và** có ít nhất một thương hiệu đang hoạt động. Không thêm cờ.
+- **Cờ bật riêng cho phòng ban.** Phòng ban hiện khi đối tác bật mã nhân viên **và** có ít nhất một phòng ban đang hoạt động. Không thêm cờ.
 
 ---
 
@@ -155,26 +154,22 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 ## 4. Functional Requirements
 
-### EPIC-001: Danh mục phòng ban 3 cấp
+### EPIC-001: Danh mục phòng ban
 
 #### FR-001: Dữ liệu danh mục theo đối tác
 
 **Priority:** Must Have
 
-**Description:** Ba collection `workplace-brands`, `workplace-companies`, `workplace-units`, mỗi bản ghi thuộc một đối tác.
+**Description:** Collection `departments`, mỗi bản ghi là một phòng ban của một đối tác: `partner`, `code`, `name`, `order`, `status` (`active`/`inactive`), `createdAt`, `updatedAt`.
 
 **Business Rules:**
-- Thương hiệu: `partner`, `code`, `name`, `order`, `status` (`active`/`inactive`), `createdAt`, `updatedAt`.
-- Công ty: thêm `brandCode`, `brandName`.
-- Cơ sở/Bộ phận: thêm `brandCode`, `brandName`, `companyCode`, `companyName` (hai trường công ty có thể trống).
-- `code` duy nhất trong (`partner`, cấp). Hai đối tác dùng trùng mã được.
+- `code` duy nhất trong một đối tác. Hai đối tác dùng trùng mã được.
 - Sắp xếp hiển thị: `order` giảm dần, rồi `name` (như Gen Green).
 - Lựa chọn "Khác" là bản ghi bình thường, Admin tự tạo.
 
 **Acceptance Criteria:**
-- [ ] Tạo hai thương hiệu cùng `code` ở hai đối tác khác nhau: thành công
-- [ ] Tạo trùng `code` trong cùng đối tác, cùng cấp: báo lỗi
-- [ ] Cơ sở chọn công ty không thuộc thương hiệu đã chọn: báo lỗi
+- [ ] Tạo hai phòng ban cùng `code` ở hai đối tác khác nhau: thành công
+- [ ] Tạo trùng `code` trong cùng đối tác: báo lỗi
 
 **Dependencies:** —
 
@@ -184,22 +179,22 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 **Priority:** Must Have
 
-**Description:** Trang **"Nơi làm việc"** trên admin, 3 tab: Thương hiệu / Công ty / Cơ sở / Bộ phận. Chép bố cục và câu chữ của Gen Green (`admin/src/pages/department`).
+**Description:** Trang **"Phòng ban"** trên admin: một danh sách phòng ban theo đối tác. Câu chữ form chép tab Cơ sở/Bộ phận của Gen Green (`admin/src/pages/department`), bỏ Thương hiệu, Công ty.
 
 **Business Rules:**
 - Bộ lọc đối tác ở đầu trang. Admin chỉ thấy đối tác trong phạm vi của mình.
-- Mỗi tab: danh sách, tìm theo tên/mã, lọc theo cấp cha, thêm, sửa, bật/ẩn (`PATCH /:id/status`). Không xoá cứng.
-- Cột tab Cơ sở: Mã, Tên cơ sở / bộ phận, Thương hiệu, Công ty, Thứ tự, Trạng thái (Hoạt động / Ẩn), Ngày tạo, Thao tác.
-- Form: "Công ty (nếu có)", "Thứ tự (order lớn hơn sẽ hiển thị trước)".
-- **Đổi mã hoặc tên** của thương hiệu/công ty/cơ sở: cập nhật xuống cấp con **và** các tên đã lưu trên `user-partners` và danh sách nhân viên (sửa lỗi #4 mục 2.4).
-- Ẩn một bản ghi: không gỡ phòng ban của người đã chọn; chỉ không cho chọn mới.
+- Danh sách, tìm theo tên/mã, lọc trạng thái, thêm, sửa, bật/ẩn (`PATCH /:id/status`). Không xoá cứng.
+- Cột: Mã, Tên phòng ban, Thứ tự, Trạng thái (Hoạt động / Ẩn), Ngày tạo, Thao tác.
+- Form: Mã, Tên phòng ban, "Thứ tự (order lớn hơn sẽ hiển thị trước)".
+- **Đổi mã hoặc tên** phòng ban: cập nhật các mã/tên đã lưu trên `user-partners` và danh sách nhân viên (sửa lỗi #4 mục 2.4). Không đổi phòng ban đã lưu trên bài (FR-018).
+- Ẩn một phòng ban: không gỡ phòng ban của người đang thuộc phòng đó; chỉ không cho chọn mới (admin sửa tay, import).
 
 **Acceptance Criteria:**
-- [ ] Đổi tên thương hiệu → tab Creator hiện tên mới cho mọi nhân viên thuộc thương hiệu đó
-- [ ] Ẩn một cơ sở → không còn trong danh sách chọn của người dùng; người đã chọn vẫn giữ
+- [ ] Đổi tên phòng ban → tab Creator hiện tên mới cho mọi nhân viên thuộc phòng đó
+- [ ] Ẩn một phòng ban → không còn trong ô chọn khi admin sửa tay; người đang thuộc phòng vẫn giữ
 - [ ] Admin phạm vi đối tác A không xem, không sửa được danh mục đối tác B (API trả 403)
 
-**Dependencies:** FR-001, FR-016
+**Dependencies:** FR-001, FR-017
 
 ---
 
@@ -213,15 +208,15 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 
 **Priority:** Must Have
 
-**Description:** Thêm `workplaceBrandCode/Name`, `workplaceCompanyCode/Name`, `workplaceUnitCode/Name` vào `user-partners`. Lưu kèm tên để lọc, xuất không phải join (như Gen Green `users.go:59-64`).
+**Description:** Thêm `departmentCode`, `departmentName` vào `user-partners`. Lưu kèm tên để lọc, xuất không phải join.
 
 **Business Rules:**
-- Chỉ có giá trị khi `statusStaff = employee`.
-- Người dùng chuyển khỏi `employee` (admin sửa, cron gỡ): xoá cả sáu trường.
+- Chỉ có giá trị khi `statusStaff = employee`. Nhân viên không có phòng ban → "Chưa phân phòng ban".
+- Người dùng chuyển khỏi `employee` (admin sửa, cron gỡ): xoá cả hai trường.
 
 **Acceptance Criteria:**
-- [ ] Nhân viên có phòng ban theo danh sách → `user-partners` có đủ mã + tên các cấp
-- [ ] Admin đổi trạng thái sang `not_employee` → sáu trường bị xoá
+- [ ] Nhân viên có phòng ban theo danh sách → `user-partners` có đủ mã + tên phòng ban
+- [ ] Admin đổi trạng thái sang `not_employee` → hai trường bị xoá
 
 **Dependencies:** FR-001
 
@@ -235,7 +230,7 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 
 **Business Rules:**
 - Xác nhận nhân viên bằng mã có trong danh sách và bản ghi có phòng ban → `user-partners` nhận phòng ban theo danh sách.
-- Mã chưa có phòng ban (mã cũ chỉ có mã, hoặc bản ghi thiếu đơn vị) → nhân viên ở trạng thái **"Chưa phân phòng ban"**. Admin bổ sung bằng import (FR-009) hoặc sửa tay (FR-006).
+- Mã chưa có phòng ban (mã cũ chỉ có mã, hoặc bản ghi thiếu phòng ban) → nhân viên ở trạng thái **"Chưa phân phòng ban"**. Admin bổ sung bằng import (FR-009) hoặc sửa tay (FR-006).
 - `POST /users/confirm-is-staff` không nhận mã phòng ban từ người dùng; gửi kèm cũng bỏ qua.
 - **Đã là nhân viên thì không tự đổi sang mã khác** (chặn ở API, câu báo: "Bạn đã xác nhận mã nhân viên. Vui lòng liên hệ quản trị viên nếu cần đổi."). Gửi lại đúng mã đang có vẫn được. Muốn đổi mã → admin sửa ở tab Creator (luồng sửa trạng thái nhân viên sẵn có). Cùng nguyên tắc với luật "đã là nhân viên thì không tự gỡ được" đang có.
 - Không có API cho người dùng tự sửa phòng ban.
@@ -257,8 +252,8 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 **Priority:** Should Have
 
 **Description:**
-- Trang tài khoản (`fecredit/`, `creator-app/`; `frontend/` không có mục nhân viên ở trang tài khoản) hiện mục **"Thông tin công tác"** chỉ để xem: Nơi làm việc (`Thương hiệu › Công ty › Cơ sở`, hoặc "Chưa phân phòng ban"), Mã nhân viên. Không có nút sửa.
-- Admin sửa tay phòng ban của một nhân viên ở tab Creator: hộp "Sửa trạng thái nhân viên" sẵn có (`PUT /partners/users/:id/staff-status`, quyền `user_partner.edit_staff_status`) thêm ba ô Thương hiệu → Công ty → Cơ sở từ danh mục đối tác, hiện khi trạng thái là `employee`.
+- Trang tài khoản (`fecredit/`, `creator-app/`; `frontend/` không có mục nhân viên ở trang tài khoản) hiện mục **"Thông tin công tác"** chỉ để xem: Phòng ban (tên phòng, hoặc "Chưa phân phòng ban"), Mã nhân viên. Không có nút sửa. Đối tác chưa có phòng ban đang hoạt động → mục này giữ như cũ.
+- Admin sửa tay phòng ban của một nhân viên ở tab Creator: hộp "Sửa trạng thái nhân viên" sẵn có (`PUT /user-partners/:id/staff-status`, quyền `user_partner.edit_staff_status`) thêm một ô chọn Phòng ban từ danh mục đối tác, hiện khi trạng thái là `employee`; để trống = Chưa phân phòng ban.
 
 **Business Rules:**
 - Admin sửa tay ghi lịch sử chuyển phòng (FR-018) với người đổi là tài khoản admin.
@@ -267,8 +262,8 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 
 **Acceptance Criteria:**
 - [ ] Trang tài khoản hiện đúng phòng ban, không có nút sửa
-- [ ] Admin đổi cơ sở ở tab Creator → cột "Cơ sở làm việc" đổi, lịch sử có một dòng ghi tên admin
-- [ ] Admin chọn cơ sở không thuộc thương hiệu → API báo lỗi, không ghi gì
+- [ ] Admin đổi phòng ban ở tab Creator → cột "Phòng ban" đổi, lịch sử có một dòng ghi tên admin
+- [ ] Admin chọn phòng ban của đối tác khác → API báo lỗi, không ghi gì
 
 **Dependencies:** FR-004, FR-017, FR-018
 
@@ -299,8 +294,7 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 |---|---|
 | `fullName` | Họ tên theo HR |
 | `phone` | SĐT, chuẩn hoá `0xxxxxxxxx` |
-| `workplaceName` | Tên đơn vị trong file |
-| `workplace{Brand,Company,Unit}{Code,Name}` | Phòng ban suy ra từ đơn vị |
+| `departmentCode`, `departmentName` | Phòng ban theo cột "Phòng ban" trong file |
 | `employmentStatus` | `active` (Đang làm việc) / `terminated` (Đã nghỉ việc). Rỗng = mã cũ chỉ có mã, coi như `active` |
 | `userPartner` | Tài khoản đã khớp |
 | `importId`, `lastSeenImportId`, `importedAt` | Đợt import tạo / thấy lần cuối |
@@ -335,9 +329,9 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 **Business Rules:**
 - Theo một đối tác (chọn ở bộ lọc trang).
 - Chỉ `.xlsx`, tối đa 10MB.
-- Cột tính từ cột "STT": STT, Họ tên, SĐT, Đơn vị (tên cơ sở), Mã NV. Tự nhận dòng tiêu đề (có "STT" hoặc "Họ tên"), bỏ tối đa 5 dòng ghi chú phía trên và dòng ví dụ "VD" (chép parser `employee_registry_parser.go:86-154`).
-- Kiểm từng ô, gom hết lỗi (không dừng ở lỗi đầu). Mã lỗi: `INVALID_STT`, `INVALID_PHONE`, `EMPTY_FULL_NAME`, `EMPTY_UNIT`, `INVALID_WORKPLACE`, `EMPTY_EMPLOYEE_CODE`, `DUPLICATE_EMPLOYEE_CODE`; cảnh báo `WARNING_NAME_CASE`.
-- Đơn vị phải trùng tên một cơ sở **của đối tác đó** (không phân biệt hoa thường), sửa về đúng tên trong danh mục. Từ đó suy ra thương hiệu, công ty.
+- Cột tính từ cột "STT": STT, Họ tên, SĐT, Phòng ban (tên hoặc mã phòng ban), Mã NV. Tự nhận dòng tiêu đề (có "STT" hoặc "Họ tên"), bỏ tối đa 5 dòng ghi chú phía trên và dòng ví dụ "VD" (chép parser `employee_registry_parser.go:86-154`).
+- Kiểm từng ô, gom hết lỗi (không dừng ở lỗi đầu). Mã lỗi: `INVALID_STT`, `INVALID_PHONE`, `EMPTY_FULL_NAME`, `EMPTY_DEPARTMENT`, `INVALID_DEPARTMENT`, `EMPTY_EMPLOYEE_CODE`, `DUPLICATE_EMPLOYEE_CODE`; cảnh báo `WARNING_NAME_CASE`.
+- Phòng ban phải trùng tên hoặc mã một phòng ban **của đối tác đó** (không phân biệt hoa thường), sửa về đúng tên trong danh mục.
 - Mã NV chuẩn hoá bằng `NormalizeStaffCode` sẵn có.
 - Trên 1000 dòng thì xử lý nền, app hỏi trạng thái mỗi 3 giây, có thanh tiến độ.
 - Đang có một đợt `preview` hoặc `processing` **của cùng đối tác** → từ chối (409): "Đã có 1 đợt import chưa hoàn tất. Vui lòng Apply hoặc Hủy đợt đó trước khi tạo đợt mới." Hai đối tác import song song được.
@@ -346,7 +340,7 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 **Acceptance Criteria:**
 - [ ] File mẫu tải về mở được, upload lại không lỗi
 - [ ] File có 4 dòng lỗi định dạng → vẫn sang trang xem trước, 4 dòng ở nhóm "Lỗi định dạng"
-- [ ] Đơn vị thuộc danh mục đối tác khác → `INVALID_WORKPLACE`
+- [ ] Phòng ban thuộc danh mục đối tác khác → `INVALID_DEPARTMENT`
 - [ ] Upload lần hai khi đợt trước chưa xong (cùng đối tác) → 409 với câu trên
 
 **Dependencies:** FR-001, FR-008, FR-016
@@ -357,7 +351,7 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 
 **Priority:** Must Have
 
-**Description:** Sau upload, trang **xem trước** liệt kê từng dòng với hành động hệ thống sẽ làm. Chép trang preview Gen Green: ô đếm theo loại, lọc theo loại + đơn vị + tìm kiếm, bảng 50 dòng/trang, nút **Hủy** và **Apply (N thay đổi)** ở đầu trang.
+**Description:** Sau upload, trang **xem trước** liệt kê từng dòng với hành động hệ thống sẽ làm. Chép trang preview Gen Green: ô đếm theo loại, lọc theo loại + phòng ban + tìm kiếm, bảng 50 dòng/trang, nút **Hủy** và **Apply (N thay đổi)** ở đầu trang.
 
 **Business Rules — luật khớp** (dựa `registry_match.go:290-430`, giới hạn trong một đối tác, **khớp theo mã**, bỏ điều kiện SĐT). Tra danh sách nhân viên theo mã (cả `active` lẫn `terminated`); tra tài khoản theo mã (`user-partners.staffCode`) trong đối tác. SĐT, họ tên trong file chỉ để lưu và tham khảo:
 
@@ -365,9 +359,9 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 |---|---|---|---|---|
 | không | không | — | `new_record` | Thêm mới |
 | không | có | — | `auto_verified` (tạo bản ghi, gắn tài khoản) | Tự động duyệt |
-| có | không | SĐT, họ tên, đơn vị đổi, hoặc đang `terminated` | `registry_updated` | Cập nhật hồ sơ |
+| có | không | SĐT, họ tên, phòng ban đổi, hoặc đang `terminated` | `registry_updated` | Cập nhật hồ sơ |
 | có | không | không đổi | `unchanged` | Không đổi |
-| có | có, đúng tài khoản đã gắn (hoặc chưa gắn ai) | đơn vị đổi | `workplace_updated` | Điều chuyển |
+| có | có, đúng tài khoản đã gắn (hoặc chưa gắn ai) | phòng ban đổi | `workplace_updated` | Điều chuyển |
 | có | có, đúng tài khoản | chưa là `employee` | `auto_verified` | Tự động duyệt |
 | có | có, đúng tài khoản | còn lại | `unchanged` | Không đổi |
 | có | có, nhưng bản ghi đã gắn tài khoản **khác** | — | `cancelled_mismatch` | Xung đột |
@@ -375,17 +369,17 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `invalid` (Lỗi định dạng), `no_match` (Không khớp).
 
 - Thứ tự mặc định theo mức ảnh hưởng: Xung đột → Điều chuyển → Cập nhật hồ sơ → Nghi ngờ nghỉ → Tự động duyệt → Thêm mới → Không khớp → Không đổi → Lỗi định dạng.
-- **Rà soát nghỉ việc**: bản ghi `active` của đối tác trong phạm vi rà soát mà vắng trong file. Phạm vi lấy cấp nhỏ nhất đã chọn (cơ sở → công ty → thương hiệu); để trống thì lấy các cơ sở có mặt trong file. Không dòng nào suy ra được cơ sở (phạm vi rỗng) → không đánh dấu ai nghỉ việc (V3 FR-V3-019). Phạm vi đã chốt lưu vào đợt import để bước áp dụng dùng lại.
+- **Rà soát nghỉ việc**: bản ghi `active` của đối tác trong phạm vi rà soát mà vắng trong file. Phạm vi là các phòng ban Admin chọn; để trống thì lấy các phòng ban có mặt trong file. Không dòng nào có phòng ban hợp lệ (phạm vi rỗng) → không đánh dấu ai nghỉ việc (V3 FR-V3-019). Phạm vi đã chốt lưu vào đợt import để bước áp dụng dùng lại.
 - Trang xem trước hiện dòng **"Phạm vi rà soát nghỉ việc: {tên các cấp}"** khi bật rà soát, để admin biết phạm vi cuối cùng.
 - Có "Nghi ngờ nghỉ" → hiện checkbox **"Xác nhận lên lịch nghỉ việc {n} nhân viên"**. Không tick thì bỏ qua nhóm này khi áp dụng.
 - Đợt đã áp dụng / huỷ / hoàn tác: trang vẫn xem được (chế độ chỉ đọc), ẩn Apply, hiện nhãn trạng thái.
 
 **Acceptance Criteria:**
-- [ ] Bộ hai file mẫu của Gen Green (đổi đơn vị sang danh mục đối tác test) ra đúng số đếm từng loại như `README.md` Gen Green
+- [ ] Bộ hai file mẫu của Gen Green (đổi đơn vị sang phòng ban của đối tác test) ra đúng số đếm từng loại như `README.md` Gen Green
 - [ ] Tài khoản của đối tác khác trùng SĐT → không ảnh hưởng kết quả
 - [ ] Rà soát tắt → không có dòng "Nghi ngờ nghỉ"
-- [ ] Bật rà soát, không chọn phạm vi, file chỉ có cơ sở của thương hiệu A → nhân viên thương hiệu B không bị đánh dấu "Nghi ngờ nghỉ"
-- [ ] Bật rà soát, mọi dòng lỗi đơn vị → 0 dòng "Nghi ngờ nghỉ", trang hiện phạm vi rỗng
+- [ ] Bật rà soát, không chọn phạm vi, file chỉ có nhân viên phòng A → nhân viên phòng B không bị đánh dấu "Nghi ngờ nghỉ"
+- [ ] Bật rà soát, mọi dòng lỗi phòng ban → 0 dòng "Nghi ngờ nghỉ", trang hiện phạm vi rỗng
 
 **Dependencies:** FR-009
 
@@ -405,8 +399,8 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 |---|---|
 | `auto_verified` | `statusStaff = employee`, `staffCode`, phòng ban theo danh sách, gắn `userPartner`; bản ghi danh sách `active` |
 | `cancelled_mismatch` | Không tự gỡ ai. Chỉ đánh dấu để Ops kiểm tay (hai tài khoản cùng một mã); lưu audit |
-| `workplace_updated` | Ghi phòng ban mới theo đơn vị trong file, ghi lịch sử chuyển phòng (FR-018, nguồn = đợt import) |
-| `registry_updated` | Cập nhật SĐT/đơn vị, đưa bản ghi về `active`. Không đụng tài khoản |
+| `workplace_updated` | Ghi phòng ban mới theo file, ghi lịch sử chuyển phòng (FR-018, nguồn = đợt import) |
+| `registry_updated` | Cập nhật SĐT/họ tên/phòng ban, đưa bản ghi về `active`. Không đụng tài khoản |
 | `missing_from_file` | Chỉ khi `confirmTerminate`. Bản ghi chưa khớp tài khoản → `terminated` ngay. Đã khớp → hẹn gỡ (FR-012) |
 | `new_record` | Thêm bản ghi danh sách |
 | `unchanged`, `no_match`, `invalid` | Không làm gì |
@@ -479,15 +473,15 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 **Priority:** Must Have
 
 **Description:** Trang `/manage-code`:
-- Thêm cột (chép bảng Gen Green): Mã NV, Họ tên, Số điện thoại, Đơn vị, Trạng thái (Đang làm việc / Đã nghỉ việc), Tài khoản (Đã khớp / Chưa khớp), Ngày import.
-- Bộ lọc: thương hiệu → công ty → cơ sở **đọc từ danh mục đối tác** (sửa lỗi #5), trạng thái, đã khớp/chưa khớp, tìm theo mã/tên/SĐT.
+- Thêm cột (chép bảng Gen Green): Mã NV, Họ tên, Số điện thoại, Phòng ban, Trạng thái (Đang làm việc / Đã nghỉ việc), Tài khoản (Đã khớp / Chưa khớp), Ngày import.
+- Bộ lọc: phòng ban **đọc từ danh mục đối tác** (sửa lỗi #5), trạng thái, đã khớp/chưa khớp, tìm theo mã/tên/SĐT.
 - Nút "Import danh sách nhân viên" (FR-009) và "Lịch sử import".
 - Trang **Lịch sử import**: danh sách đợt (thời gian, người upload, tên file, số đếm, trạng thái), lọc trạng thái + khoảng ngày, bấm vào xem trang xem trước, nút Hoàn tác.
 - Import 1 cột mã và thêm tay mã như hiện nay vẫn giữ.
 
 **Acceptance Criteria:**
-- [ ] Mã cũ hiện trống ở Họ tên/SĐT/Đơn vị, Trạng thái "Đang làm việc"
-- [ ] Lọc theo thương hiệu chỉ ra nhân viên thuộc thương hiệu đó
+- [ ] Mã cũ hiện trống ở Họ tên/SĐT/Phòng ban, Trạng thái "Đang làm việc"
+- [ ] Lọc theo phòng ban chỉ ra nhân viên thuộc phòng ban đó
 
 **Dependencies:** FR-008, FR-009, FR-011
 
@@ -499,28 +493,28 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 **Priority:** Must Have
 
-**Description:** Bộ lọc dùng chung (chép `admin/src/components/workplace-filter`): "Phân loại" (Cán bộ/Nhân viên / Không phải là nhân viên) + Thương hiệu → Công ty → Cơ sở. Chọn "Không phải là nhân viên" thì ẩn ba ô phòng ban.
+**Description:** Bộ lọc dùng chung: "Phân loại" (Cán bộ/Nhân viên / Không phải là nhân viên) + một ô "Phòng ban" (có lựa chọn "Chưa phân phòng ban"). Chọn "Không phải là nhân viên" thì ẩn ô phòng ban.
 
 | Màn | Lọc | Cột |
 |---|---|---|
-| Tab Creator (`/user-partner`) | Phân loại + 3 cấp (cạnh lọc Trạng thái nhân viên sẵn có) | "Cơ sở làm việc" |
-| Tab Nội dung (`/content`) | Phân loại + 3 cấp | "Phân loại", "Cơ sở làm việc" |
-| Thống kê nhân viên | 3 cấp | "Cơ sở làm việc" |
+| Tab Creator (`/user-partner`) | Phân loại + Phòng ban (cạnh lọc Trạng thái nhân viên sẵn có) | "Phòng ban" |
+| Tab Nội dung (`/content`) | Phân loại + Phòng ban | "Phân loại", "Phòng ban" |
+| Thống kê nhân viên | Phòng ban | "Phòng ban" |
 
 **Business Rules:**
-- Bộ lọc 3 cấp chỉ hiện khi đã chọn một đối tác (danh mục theo đối tác).
-- "Cơ sở làm việc" hiển thị `Thương hiệu · Công ty · Cơ sở`, bỏ cấp trống; không phải nhân viên → "—".
+- Ô Phòng ban chỉ hiện khi đã chọn một đối tác (danh mục theo đối tác).
+- Cột "Phòng ban": tên phòng ban; nhân viên chưa có phòng → "Chưa phân phòng ban"; không phải nhân viên → "—".
 - "Phân loại" 3 giá trị như V3 (FR-V3-002): `employee` → "Cán bộ/Nhân viên", `not_employee` → "Không phải là nhân viên", `not_verify` hoặc chưa có → "Chưa khai báo" (chữ sẵn có của Ambassador cho trạng thái này, thay "Chưa phân loại" của Gen Green).
-- Lọc Phân loại: "Cán bộ/Nhân viên" = `employee`; "Không phải là nhân viên" = `not_employee` (không gồm người chưa khai báo, như V3 FR-V3-006). Tab Creator đã có cột trạng thái nhân viên riêng nên không gộp phân loại vào cột "Cơ sở làm việc" như V3 FR-V3-007.
+- Lọc Phân loại: "Cán bộ/Nhân viên" = `employee`; "Không phải là nhân viên" = `not_employee` (không gồm người chưa khai báo, như V3 FR-V3-006). Tab Creator đã có cột trạng thái nhân viên riêng nên không gộp phân loại vào cột "Phòng ban" như V3 FR-V3-007.
 - **Tab Nội dung lọc và hiện theo phòng ban lúc nộp** lưu trên bài (FR-018), không theo phòng hiện tại. Bài nộp trước khi có tính năng → "Chưa phân phòng ban".
 - Tab Creator theo phòng ban hiện tại.
 - Nhân viên chưa có phòng ban hiện "Chưa phân phòng ban"; bộ lọc có thêm lựa chọn này.
 - Thống kê nhân viên lọc theo phòng ban **hiện tại** của nhân viên, cùng nguyên tắc phân loại theo trạng thái hiện tại của màn này (`staff_statistic.go:50`).
 
 **Acceptance Criteria:**
-- [ ] Tab Nội dung lọc Cơ sở X → chỉ còn bài của nhân viên thuộc X
-- [ ] Thống kê nhân viên lọc thương hiệu Y → bộ đếm và bảng chỉ tính nhân viên thuộc Y
-- [ ] Chưa chọn đối tác → không hiện ba ô phòng ban
+- [ ] Tab Nội dung lọc phòng ban X → chỉ còn bài nộp lúc người đăng thuộc X
+- [ ] Thống kê nhân viên lọc phòng ban Y → bộ đếm và bảng chỉ tính nhân viên thuộc Y
+- [ ] Chưa chọn đối tác → không hiện ô phòng ban
 
 **Dependencies:** FR-004
 
@@ -531,12 +525,12 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 **Priority:** Must Have
 
 **Description:** Thêm cột vào file xuất (như Gen Green `export_content.go:63-64`, `export_user_partner.go:43-44`):
-- Creator: "Cơ sở làm việc" (cạnh cột Nhân viên, Mã nhân viên sẵn có).
-- Nội dung: "Phân loại" (CBNV / Không phải CBNV), "Cơ sở làm việc".
+- Creator: "Phòng ban" (cạnh cột Nhân viên, Mã nhân viên sẵn có).
+- Nội dung: "Phân loại" (CBNV / Không phải CBNV / Chưa khai báo), "Phòng ban" (lúc nộp).
 - File xuất tôn trọng bộ lọc phòng ban đang chọn.
 
 **Acceptance Criteria:**
-- [ ] Xuất Nội dung khi đang lọc Cơ sở X → file chỉ có bài của X, cột "Cơ sở làm việc" đúng
+- [ ] Xuất Nội dung khi đang lọc phòng ban X → file chỉ có bài của X, cột "Phòng ban" đúng
 
 **Dependencies:** FR-015
 
@@ -549,13 +543,13 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 **Description:** Dữ liệu phòng ban theo thời gian phải có từ đầu, vì sau này không dựng lại được (tính thưởng theo phòng ban làm sau).
 
 **Business Rules:**
-- Lúc nộp bài (bài sự kiện và bài nhiệm vụ, mọi đường nộp), ghi lên bài: `statusStaff` và sáu trường phòng ban của người đăng **trong đối tác của bài** tại thời điểm nộp. Không đổi khi người đăng chuyển phòng sau đó.
+- Lúc nộp bài (bài sự kiện và bài nhiệm vụ, mọi đường nộp), ghi lên bài (`staffSnapshot`): `statusStaff` và mã + tên phòng ban của người đăng **trong đối tác của bài** tại thời điểm nộp. Không đổi khi người đăng chuyển phòng sau đó.
 - Bài cũ (trước khi lên tính năng) không có dữ liệu này → coi như "Chưa phân phòng ban"; không backfill theo phòng hiện tại.
-- Collection mới `workplace-histories`: mỗi lần phòng ban của một `user-partners` đổi (xác nhận nhân viên, import, admin sửa tay, gỡ nhân viên) ghi một dòng: người dùng, đối tác, phòng trước, phòng sau, thời điểm, nguồn (`confirm` / `import` + importId / `admin` + staffId / `removal`).
+- Collection mới `department-histories`: mỗi lần phòng ban của một `user-partners` đổi (xác nhận nhân viên, import, admin sửa tay, gỡ nhân viên) ghi một dòng: người dùng, đối tác, phòng trước, phòng sau, thời điểm, nguồn (`confirm` / `import` + importId / `admin` + staffId / `removal` / `rollback`).
 - Hoàn tác import cũng ghi lịch sử (đổi ngược lại).
 
 **Acceptance Criteria:**
-- [ ] Nhân viên ở cơ sở X nộp bài, sau đó được chuyển sang Y → bài cũ vẫn lọc ra ở X, bài mới ở Y
+- [ ] Nhân viên ở phòng X nộp bài, sau đó được chuyển sang Y → bài cũ vẫn lọc ra ở X, bài mới ở Y
 - [ ] Mỗi lần đổi phòng có đúng một dòng lịch sử với nguồn đúng
 
 **Dependencies:** FR-004
@@ -570,7 +564,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 **Business Rules:**
 - Số nhân viên hiện tại theo phòng ban hiện tại (`user-partners`); số người có bài, số bài, lượt xem, tiền thưởng theo phòng ban lúc nộp của bài (FR-018).
-- Gom theo cấp đang lọc: chưa lọc → theo thương hiệu; lọc thương hiệu → theo công ty; lọc công ty → theo cơ sở.
+- Mỗi phòng ban một dòng (gom thẳng theo phòng ban, không phân cấp).
 - Cùng khoảng thời gian, chiến dịch với bộ lọc màn Thống kê hiện có; xuất được file.
 
 **Acceptance Criteria:**
@@ -591,8 +585,8 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 | Quyền | Cho phép |
 |---|---|
-| `workplace.view` | Xem trang Nơi làm việc |
-| `workplace.edit` | Thêm, sửa, ẩn phòng ban |
+| `department.view` | Xem trang Phòng ban |
+| `department.edit` | Thêm, sửa, ẩn phòng ban |
 | `code.import` (có sẵn) | Import danh sách nhân viên, xem trước, huỷ |
 | `employee_registry.apply` | Áp dụng đợt import (đổi trạng thái nhân viên hàng loạt) |
 | `employee_registry.rollback` | Hoàn tác đợt import |
@@ -661,7 +655,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 ## 6. Key User Flows
 
-**Luồng 1 — Ops dựng danh mục:** chọn đối tác → trang Nơi làm việc → thêm thương hiệu, công ty, cơ sở (gồm "Khác" nếu cần).
+**Luồng 1 — Ops dựng danh mục:** chọn đối tác → trang Phòng ban → thêm các phòng ban (gồm "Khác" nếu cần). Đối tác có ít nhất một phòng ban đang hoạt động thì phòng ban mới hiện trên app và admin.
 
 **Luồng 2 — Nhân viên tự khai:** đăng nhập → popup xác nhận nhân viên → nhập mã → hệ thống khớp danh sách theo mã (FR-008) → thành nhân viên, phòng ban theo danh sách (hoặc "Chưa phân phòng ban"), hoặc báo lỗi.
 
@@ -722,7 +716,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 - Mỗi người chỉ thuộc một phòng ban trong một đối tác (không kiêm nhiệm).
 - HR gửi file 1–2 lần/tháng; số thông báo mỗi đợt chấp nhận được.
-- Tên đơn vị trong file trùng tên cơ sở trong danh mục; Ops sửa danh mục trước khi import.
+- Cột phòng ban trong file trùng tên hoặc mã phòng ban trong danh mục; Ops sửa danh mục trước khi import.
 
 ---
 
@@ -744,7 +738,7 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 
 | # | Cần hỏi | Ai trả lời | Ảnh hưởng |
 |---|---|---|---|
-| OQ-1 | HDBank có mấy cấp phòng ban, bao nhiêu phòng, danh sách mã và tên phòng | HDBank | Danh mục đang cố định 3 cấp Thương hiệu, Công ty, Cơ sở |
+| OQ-1 | Danh sách mã và tên phòng ban của HDBank | HDBank | Dựng danh mục (FR-001) |
 | OQ-2 | File nhân sự mẫu có những cột nào, có mã phòng không, mã nhân viên có bị cấp lại cho người khác không | HDBank | Import (FR-009, FR-010) |
 | OQ-3 | Nhân viên đăng nhập bằng email công ty hay mạng xã hội, có bắt buộc nhập mã không | HDBank | Người không có mã sẽ không có phòng |
 | OQ-4 | Bao lâu gửi cập nhật một lần, gửi toàn bộ hay chỉ phần thay đổi | HDBank | Rà soát nghỉ việc |
@@ -783,7 +777,7 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 
 ## 16. Trạng thái triển khai
 
-Đang code trên nhánh `feat/staff-workplace-department` (cắt từ `release`): backend danh mục + gắn phòng ban, admin FE xong; import, lọc/xuất, app người dùng đang làm.
+Đang code trên nhánh `feat/staff-workplace-department` (cắt từ `release`), đang chuyển từ 3 cấp sang 1 cấp theo v1.3.
 
 ---
 
@@ -794,3 +788,4 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 | 1.0 | 2026-12-22 | Bản đầu: clone đủ V1 + V2 + phần phòng ban của V3 Gen Green, gắn theo đối tác |
 | 1.1 | 2026-12-23 | Đối chiếu PRD V3 Gen Green: phạm vi rà soát rỗng thì không đánh dấu ai, trang xem trước hiện phạm vi; "Phân loại" 3 giá trị và luật lọc; thêm link PRD V3 |
 | 1.2 | 2026-12-23 | Theo review chị Huyền: lưu phòng ban lên bài lúc nộp + lịch sử chuyển phòng (FR-018); khớp theo mã, bỏ điều kiện SĐT (FR-008, FR-010, FR-011); người dùng không tự chọn/sửa phòng ban, không tự đổi mã khi đã là nhân viên, admin sửa tay (FR-005, FR-006); bảng thống kê theo phòng ban (FR-019); câu hỏi mở cho Business/ADV (mục 12) |
+| 1.3 | 2026-12-23 | Anh Vĩnh chốt: phòng ban 1 cấp (tương ứng cấp Cơ sở/Bộ phận của Gen Green), bỏ Thương hiệu, Công ty. Danh mục `departments`, trường `departmentCode/Name`, cột file "Phòng ban", phạm vi rà soát theo phòng ban, một bộ lọc + một cột, bảng thống kê gom theo phòng ban, quyền `department.*` |
