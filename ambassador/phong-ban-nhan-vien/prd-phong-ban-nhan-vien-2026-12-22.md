@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.1 — đối chiếu PRD V3 Gen Green
+**Version:** 1.2 — theo review chị Huyền 23/12
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -15,7 +15,7 @@
 PRD clone tính năng **phân nhóm nhân viên theo nơi làm việc** của Gen Green (repo vcreator) sang Ambassador. Ba phần:
 
 1. **Danh mục phòng ban 3 cấp** theo từng đối tác: Thương hiệu → Công ty → Cơ sở/Bộ phận.
-2. **Gắn phòng ban cho nhân viên**: người dùng chọn khi xác nhận nhân viên; Admin xem, lọc, xuất theo phòng ban.
+2. **Gắn phòng ban cho nhân viên**: theo mã nhân viên trong danh sách HR; Admin sửa tay, xem, lọc, xuất theo phòng ban; bài nộp lưu phòng ban lúc nộp.
 3. **Danh sách nhân viên do HR cung cấp** (employee registry): import Excel có xem trước, tự khớp tài khoản, phát hiện điều chuyển và nghỉ việc, gỡ tư cách nhân viên sau thời gian chờ.
 
 Gen Green chia ba phần này thành V1, V2, V3. Ambassador làm một lần, một PRD.
@@ -71,7 +71,7 @@ Admin đối tác ──► Danh mục phòng ban 3 cấp (theo đối tác)
                       │
 HR đối tác ──► Import danh sách nhân viên ──► Xem trước 9 loại thay đổi ──► Áp dụng
                       │                                                        │
-Người dùng ──► Xác nhận nhân viên: nhập mã + chọn phòng ban ──► khớp danh sách ─┤
+Người dùng ──► Xác nhận nhân viên: nhập mã ──► khớp danh sách theo mã ─┤
                                                                                ▼
                             user-partners: statusStaff, staffCode, phòng ban 3 cấp
                                                                                │
@@ -116,7 +116,7 @@ Admin vận hành ◄── Lọc / cột / xuất theo phòng ban ở tab Creat
 | Gen Green | Ambassador làm thế nào |
 |---|---|
 | `users.accountType` (`creator`/`staff`) + `staffStatus` (`pending`/`verified`/`rejected`/`pending_removal`) | Dùng `user-partners.statusStaff` sẵn có. Thêm trường hẹn gỡ (FR-012). Không thêm `accountType` |
-| Popup hoàn thiện hồ sơ (họ tên, SĐT + OTP, email) | Không port. Ambassador đã có luồng đăng ký, xác thực SĐT/email riêng. Chỉ thêm phần chọn phòng ban vào **popup xác nhận nhân viên** sẵn có (FR-007) |
+| Popup hoàn thiện hồ sơ (họ tên, SĐT + OTP, email) | Không port. Ambassador đã có luồng đăng ký, xác thực SĐT/email riêng. Popup xác nhận nhân viên sẵn có giữ nguyên; phòng ban theo mã (FR-005) |
 | `employee-registries` (collection mới) | **Mở rộng `manage-codes`**: thêm họ tên, SĐT, phòng ban, trạng thái làm việc, tài khoản đã khớp. Một nơi duy nhất cho "mã hợp lệ", `requireStaffCodeValidation` vẫn đọc chỗ này |
 | Admin xác minh tay `pending` → `verified`/`rejected` | Ambassador không có hàng chờ xác minh: mã hợp lệ là thành nhân viên ngay. Giữ nguyên. Admin sửa tay bằng chức năng sửa trạng thái nhân viên sẵn có |
 | Trang "Danh sách nhân viên" riêng | Nâng cấp trang **Mã nhân viên** (`/manage-code`) thành danh sách nhân viên: thêm cột, thêm import có xem trước, thêm lịch sử import |
@@ -203,28 +203,11 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 ---
 
-#### FR-003: API công khai để chọn phòng ban
+#### FR-003: (Bỏ ở v1.2) API công khai để chọn phòng ban
 
-**Priority:** Must Have
-
-**Description:** Ba API cho app người dùng, chỉ trả bản ghi `active` của đúng đối tác:
-- `GET /workplaces/brands?partner=`
-- `GET /workplaces/companies?partner=&brandCode=`
-- `GET /workplaces/units?partner=&brandCode=&companyCode=`
-
-**Business Rules:**
-- Cấp 2 hiện khi danh sách công ty của thương hiệu không rỗng; cấp 3 hiện khi danh sách cơ sở không rỗng (như code Gen Green, `use-workplace-cascading.ts:94-95`).
-- Đối tác chưa bật mã nhân viên: trả rỗng.
-
-**Acceptance Criteria:**
-- [ ] Thương hiệu không có công ty → app không hiện ô Công ty, hiện thẳng ô Cơ sở (nếu có)
-- [ ] Gọi với đối tác chưa bật mã nhân viên → mảng rỗng
-
-**Dependencies:** FR-001
+Người dùng không tự chọn phòng ban (FR-005), nên không có API công khai đọc danh mục. Admin đọc danh mục qua API admin (FR-002).
 
 ---
-
-### EPIC-002: Gắn phòng ban cho nhân viên
 
 #### FR-004: Trường phòng ban trên `user-partners`
 
@@ -237,51 +220,57 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 - Người dùng chuyển khỏi `employee` (admin sửa, cron gỡ): xoá cả sáu trường.
 
 **Acceptance Criteria:**
-- [ ] Nhân viên đã chọn phòng ban → `user-partners` có đủ mã + tên các cấp đã chọn
+- [ ] Nhân viên có phòng ban theo danh sách → `user-partners` có đủ mã + tên các cấp
 - [ ] Admin đổi trạng thái sang `not_employee` → sáu trường bị xoá
 
 **Dependencies:** FR-001
 
 ---
 
-#### FR-005: Chọn phòng ban khi xác nhận nhân viên
+#### FR-005: Phòng ban theo mã nhân viên, người dùng không tự chọn
 
 **Priority:** Must Have
 
-**Description:** Popup xác nhận nhân viên (`ModalStaffCode`) ở `frontend/`, `fecredit/`, `creator-app/` thêm chọn phòng ban 3 cấp dưới ô mã nhân viên, khi đối tác có danh mục.
+**Description:** Phòng ban của nhân viên lấy theo mã nhân viên trong danh sách nhân viên (FR-008), không do người dùng chọn. Popup xác nhận nhân viên (`ModalStaffCode`) ở `frontend/`, `fecredit/`, `creator-app/` giữ nguyên như hiện nay (chỉ nhập mã).
 
 **Business Rules:**
-- Đối tác có ít nhất một thương hiệu `active` → bắt buộc chọn Thương hiệu; Công ty, Cơ sở bắt buộc nếu ô đó hiện.
-- Đổi cấp trên → xoá lựa chọn cấp dưới.
-- Ô chọn tìm được theo tên.
-- Đối tác chưa có danh mục → popup giữ nguyên như hiện nay.
-- `POST /users/confirm-is-staff` nhận thêm `workplaceBrandCode`, `workplaceCompanyCode`, `workplaceUnitCode`. Backend kiểm cơ sở thuộc thương hiệu (và công ty nếu có); gửi cơ sở thuộc công ty mà thiếu công ty thì tự điền (như Gen Green `public/service/user.go:3147-3208`).
+- Xác nhận nhân viên bằng mã có trong danh sách và bản ghi có phòng ban → `user-partners` nhận phòng ban theo danh sách.
+- Mã chưa có phòng ban (mã cũ chỉ có mã, hoặc bản ghi thiếu đơn vị) → nhân viên ở trạng thái **"Chưa phân phòng ban"**. Admin bổ sung bằng import (FR-009) hoặc sửa tay (FR-006).
+- `POST /users/confirm-is-staff` không nhận mã phòng ban từ người dùng; gửi kèm cũng bỏ qua.
+- **Đã là nhân viên thì không tự đổi sang mã khác** (chặn ở API, câu báo: "Bạn đã xác nhận mã nhân viên. Vui lòng liên hệ quản trị viên nếu cần đổi."). Gửi lại đúng mã đang có vẫn được. Muốn đổi mã → admin sửa ở tab Creator (luồng sửa trạng thái nhân viên sẵn có). Cùng nguyên tắc với luật "đã là nhân viên thì không tự gỡ được" đang có.
+- Không có API cho người dùng tự sửa phòng ban.
+- Web `hdbank/` chưa có luồng mã nhân viên: chưa làm trong PRD này, chờ AT trả lời (mục 12).
 
 **Acceptance Criteria:**
-- [ ] Đối tác có danh mục: không chọn thương hiệu → không gửi được
-- [ ] Gửi cơ sở không thuộc thương hiệu → API báo lỗi, không ghi gì
-- [ ] Đối tác không có danh mục: popup và API chạy như trước
+- [ ] Nhập mã có phòng ban trong danh sách → tab Creator hiện đúng phòng ban đó
+- [ ] Nhập mã không có phòng ban → tab Creator hiện "Chưa phân phòng ban"
+- [ ] Đã là nhân viên, gọi API với mã khác → bị từ chối, `user-partners` không đổi
+- [ ] Gửi kèm mã phòng ban trong body → bị bỏ qua
+- [ ] Đối tác chưa có danh mục: popup và API chạy như trước
 
-**Dependencies:** FR-003, FR-004, FR-008
+**Dependencies:** FR-004, FR-008
 
 ---
 
-#### FR-006: Xem và sửa phòng ban ở trang tài khoản
+#### FR-006: Xem phòng ban ở trang tài khoản, admin sửa tay
 
 **Priority:** Should Have
 
-**Description:** Trang tài khoản ở ba app hiện mục **"Thông tin công tác"**: Nơi làm việc (gộp `Thương hiệu › Công ty › Cơ sở`), Mã nhân viên, trạng thái. Có nút sửa phòng ban.
+**Description:**
+- Trang tài khoản (`fecredit/`, `creator-app/`; `frontend/` không có mục nhân viên ở trang tài khoản) hiện mục **"Thông tin công tác"** chỉ để xem: Nơi làm việc (`Thương hiệu › Công ty › Cơ sở`, hoặc "Chưa phân phòng ban"), Mã nhân viên. Không có nút sửa.
+- Admin sửa tay phòng ban của một nhân viên ở tab Creator: hộp "Sửa trạng thái nhân viên" sẵn có (`PUT /partners/users/:id/staff-status`, quyền `user_partner.edit_staff_status`) thêm ba ô Thương hiệu → Công ty → Cơ sở từ danh mục đối tác, hiện khi trạng thái là `employee`.
 
 **Business Rules:**
-- Sửa phòng ban gọi `PUT /users/workplace` `{partner, workplace...Code}`. Không đổi mã nhân viên ở đây (mã vẫn theo luồng hiện có).
-- Nhân viên đã khớp danh sách nhân viên: phòng ban theo danh sách, không cho tự sửa; hiện câu "Liên hệ quản trị viên nếu cần đổi".
-- Đang trong thời gian chờ gỡ (FR-012): sửa phòng ban không huỷ lịch gỡ. Khác Gen Green (`user.go:3309-3467` xoá lịch gỡ) vì lịch gỡ do HR quyết định, người dùng tự sửa không được tính là còn làm việc.
+- Admin sửa tay ghi lịch sử chuyển phòng (FR-018) với người đổi là tài khoản admin.
+- Lần import sau khớp mã thì phòng ban theo danh sách (danh sách HR là nguồn sự thật).
+- Đang trong thời gian chờ gỡ (FR-012): sửa phòng ban không huỷ lịch gỡ.
 
 **Acceptance Criteria:**
-- [ ] Nhân viên chưa khớp đổi cơ sở → tab Creator hiện cơ sở mới
-- [ ] Nhân viên đã khớp → nút sửa bị khoá, có câu hướng dẫn
+- [ ] Trang tài khoản hiện đúng phòng ban, không có nút sửa
+- [ ] Admin đổi cơ sở ở tab Creator → cột "Cơ sở làm việc" đổi, lịch sử có một dòng ghi tên admin
+- [ ] Admin chọn cơ sở không thuộc thương hiệu → API báo lỗi, không ghi gì
 
-**Dependencies:** FR-004, FR-008
+**Dependencies:** FR-004, FR-017, FR-018
 
 ---
 
@@ -292,7 +281,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 **Description:** Phòng ban chỉ là thông tin phân nhóm. Không đổi luật ai được nộp bài: chiến dịch dành cho nhân viên (`ApplyForStaff`) vẫn xét `statusStaff` như cũ.
 
 **Acceptance Criteria:**
-- [ ] Nhân viên chưa chọn phòng ban (đối tác tạo danh mục sau) vẫn nộp bài chiến dịch nhân viên được
+- [ ] Nhân viên chưa phân phòng ban (đối tác tạo danh mục sau) vẫn nộp bài chiến dịch nhân viên được
 
 **Dependencies:** —
 
@@ -319,17 +308,17 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 **Business Rules:**
 - Mã cũ (chỉ có mã, nhập tay hoặc import 1 cột) vẫn chạy y như hiện nay.
 - `requireStaffCodeValidation` bật: mã phải có và `employmentStatus` khác `terminated`.
-- **Luật khớp khi người dùng xác nhận nhân viên** (chép `LookupSingle`, `registry_match.go:170-220`, chỉ xét bản ghi `active`):
+- **Luật khớp khi người dùng xác nhận nhân viên:** khớp **theo mã trong phạm vi đối tác**, chỉ xét bản ghi `active`. SĐT trong danh sách chỉ để tham khảo: không từ chối, không gỡ nhân viên vì thiếu hoặc lệch SĐT (khác Gen Green: bên đó bắt xác thực SĐT bằng OTP; Ambassador không thu SĐT ở popup mã nhân viên và đăng ký bằng email công ty).
 
-| Danh sách nhân viên | SĐT | Kết quả |
-|---|---|---|
-| Có mã, có SĐT, người dùng có SĐT đã xác thực **trùng** | — | `employee`, gắn `userPartner`, phòng ban lấy theo danh sách, gửi thông báo "Xác minh nhân viên thành công" |
-| Có mã, có SĐT, người dùng có SĐT đã xác thực **khác** | — | Từ chối, không ghi gì. Câu: "Mã nhân viên bạn cung cấp thuộc về một số điện thoại khác, vui lòng kiểm tra lại thông tin hoặc liên hệ hỗ trợ" |
-| Có mã, không đối chiếu được SĐT (bản ghi không có SĐT hoặc người dùng chưa xác thực SĐT) | — | `employee`, gắn `userPartner`, phòng ban theo danh sách |
-| Không có mã | — | Theo luật hiện có: `requireStaffCodeValidation` bật → từ chối; tắt → `employee`, phòng ban theo người dùng chọn |
+| Danh sách nhân viên | Kết quả |
+|---|---|
+| Có mã | `employee`, gắn `userPartner`, phòng ban theo danh sách (thiếu thì "Chưa phân phòng ban"), gửi thông báo "Xác minh nhân viên thành công" |
+| Có mã nhưng bản ghi đã gắn tài khoản khác trong đối tác | Theo luật mã đã dùng hiện có (từ chối) |
+| Không có mã | Theo luật hiện có: `requireStaffCodeValidation` bật → từ chối; tắt → `employee`, "Chưa phân phòng ban" |
 
 **Acceptance Criteria:**
-- [ ] Ba dòng đầu của bảng ra đúng kết quả
+- [ ] Các dòng của bảng ra đúng kết quả
+- [ ] Người dùng chưa có SĐT nhập mã có trong danh sách (bản ghi có SĐT) → thành `employee`
 - [ ] Mã có trong danh sách nhưng `terminated` + `requireStaffCodeValidation` bật → từ chối
 - [ ] Mã cũ không có họ tên/SĐT → xác nhận như trước
 
@@ -370,19 +359,18 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 **Description:** Sau upload, trang **xem trước** liệt kê từng dòng với hành động hệ thống sẽ làm. Chép trang preview Gen Green: ô đếm theo loại, lọc theo loại + đơn vị + tìm kiếm, bảng 50 dòng/trang, nút **Hủy** và **Apply (N thay đổi)** ở đầu trang.
 
-**Business Rules — luật khớp** (chép `registry_match.go:290-430`, giới hạn trong một đối tác). Tra danh sách nhân viên theo mã (cả `active` lẫn `terminated`); tra tài khoản theo mã (`user-partners.staffCode`) và theo SĐT đã xác thực của nhân viên trong đối tác:
+**Business Rules — luật khớp** (dựa `registry_match.go:290-430`, giới hạn trong một đối tác, **khớp theo mã**, bỏ điều kiện SĐT). Tra danh sách nhân viên theo mã (cả `active` lẫn `terminated`); tra tài khoản theo mã (`user-partners.staffCode`) trong đối tác. SĐT, họ tên trong file chỉ để lưu và tham khảo:
 
-| Danh sách | Tài khoản | Điều kiện | Hành động | Nhãn |
+| Danh sách | Tài khoản giữ mã | Điều kiện | Hành động | Nhãn |
 |---|---|---|---|---|
 | không | không | — | `new_record` | Thêm mới |
-| không | có | mã và SĐT khớp | `auto_verified` | Tự động duyệt |
-| không | có | chỉ khớp mã hoặc chỉ khớp SĐT | `cancelled_mismatch` | Xung đột |
-| có | không | SĐT, đơn vị đổi, hoặc đang `terminated` | `registry_updated` | Cập nhật hồ sơ |
+| không | có | — | `auto_verified` (tạo bản ghi, gắn tài khoản) | Tự động duyệt |
+| có | không | SĐT, họ tên, đơn vị đổi, hoặc đang `terminated` | `registry_updated` | Cập nhật hồ sơ |
 | có | không | không đổi | `unchanged` | Không đổi |
-| có | có | khớp, đơn vị đổi | `workplace_updated` | Điều chuyển |
-| có | có | khớp, chưa là `employee` | `auto_verified` | Tự động duyệt |
-| có | có | khớp, còn lại | `unchanged` | Không đổi |
-| có | có | lệch | `cancelled_mismatch` | Xung đột |
+| có | có, đúng tài khoản đã gắn (hoặc chưa gắn ai) | đơn vị đổi | `workplace_updated` | Điều chuyển |
+| có | có, đúng tài khoản | chưa là `employee` | `auto_verified` | Tự động duyệt |
+| có | có, đúng tài khoản | còn lại | `unchanged` | Không đổi |
+| có | có, nhưng bản ghi đã gắn tài khoản **khác** | — | `cancelled_mismatch` | Xung đột |
 
 Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `invalid` (Lỗi định dạng), `no_match` (Không khớp).
 
@@ -416,8 +404,8 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 | Hành động | Ghi gì |
 |---|---|
 | `auto_verified` | `statusStaff = employee`, `staffCode`, phòng ban theo danh sách, gắn `userPartner`; bản ghi danh sách `active` |
-| `cancelled_mismatch` | `statusStaff = not_verify`, xoá `staffCode` + phòng ban; lý do lưu audit và gửi trong thông báo |
-| `workplace_updated` | Ghi phòng ban mới theo đơn vị trong file |
+| `cancelled_mismatch` | Không tự gỡ ai. Chỉ đánh dấu để Ops kiểm tay (hai tài khoản cùng một mã); lưu audit |
+| `workplace_updated` | Ghi phòng ban mới theo đơn vị trong file, ghi lịch sử chuyển phòng (FR-018, nguồn = đợt import) |
 | `registry_updated` | Cập nhật SĐT/đơn vị, đưa bản ghi về `active`. Không đụng tài khoản |
 | `missing_from_file` | Chỉ khi `confirmTerminate`. Bản ghi chưa khớp tài khoản → `terminated` ngay. Đã khớp → hẹn gỡ (FR-012) |
 | `new_record` | Thêm bản ghi danh sách |
@@ -524,7 +512,9 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 - "Cơ sở làm việc" hiển thị `Thương hiệu · Công ty · Cơ sở`, bỏ cấp trống; không phải nhân viên → "—".
 - "Phân loại" 3 giá trị như V3 (FR-V3-002): `employee` → "Cán bộ/Nhân viên", `not_employee` → "Không phải là nhân viên", `not_verify` hoặc chưa có → "Chưa khai báo" (chữ sẵn có của Ambassador cho trạng thái này, thay "Chưa phân loại" của Gen Green).
 - Lọc Phân loại: "Cán bộ/Nhân viên" = `employee`; "Không phải là nhân viên" = `not_employee` (không gồm người chưa khai báo, như V3 FR-V3-006). Tab Creator đã có cột trạng thái nhân viên riêng nên không gộp phân loại vào cột "Cơ sở làm việc" như V3 FR-V3-007.
-- Tab Nội dung lọc hai bước như Gen Green: tìm `user-partners` khớp trước rồi lọc nội dung theo danh sách người đó (`content.go:1035`).
+- **Tab Nội dung lọc và hiện theo phòng ban lúc nộp** lưu trên bài (FR-018), không theo phòng hiện tại. Bài nộp trước khi có tính năng → "Chưa phân phòng ban".
+- Tab Creator theo phòng ban hiện tại.
+- Nhân viên chưa có phòng ban hiện "Chưa phân phòng ban"; bộ lọc có thêm lựa chọn này.
 - Thống kê nhân viên lọc theo phòng ban **hiện tại** của nhân viên, cùng nguyên tắc phân loại theo trạng thái hiện tại của màn này (`staff_statistic.go:50`).
 
 **Acceptance Criteria:**
@@ -549,6 +539,45 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 - [ ] Xuất Nội dung khi đang lọc Cơ sở X → file chỉ có bài của X, cột "Cơ sở làm việc" đúng
 
 **Dependencies:** FR-015
+
+---
+
+#### FR-018: Lưu phòng ban lên bài lúc nộp + lịch sử chuyển phòng
+
+**Priority:** Must Have
+
+**Description:** Dữ liệu phòng ban theo thời gian phải có từ đầu, vì sau này không dựng lại được (tính thưởng theo phòng ban làm sau).
+
+**Business Rules:**
+- Lúc nộp bài (bài sự kiện và bài nhiệm vụ, mọi đường nộp), ghi lên bài: `statusStaff` và sáu trường phòng ban của người đăng **trong đối tác của bài** tại thời điểm nộp. Không đổi khi người đăng chuyển phòng sau đó.
+- Bài cũ (trước khi lên tính năng) không có dữ liệu này → coi như "Chưa phân phòng ban"; không backfill theo phòng hiện tại.
+- Collection mới `workplace-histories`: mỗi lần phòng ban của một `user-partners` đổi (xác nhận nhân viên, import, admin sửa tay, gỡ nhân viên) ghi một dòng: người dùng, đối tác, phòng trước, phòng sau, thời điểm, nguồn (`confirm` / `import` + importId / `admin` + staffId / `removal`).
+- Hoàn tác import cũng ghi lịch sử (đổi ngược lại).
+
+**Acceptance Criteria:**
+- [ ] Nhân viên ở cơ sở X nộp bài, sau đó được chuyển sang Y → bài cũ vẫn lọc ra ở X, bài mới ở Y
+- [ ] Mỗi lần đổi phòng có đúng một dòng lịch sử với nguồn đúng
+
+**Dependencies:** FR-004
+
+---
+
+#### FR-019: Bảng thống kê theo phòng ban
+
+**Priority:** Should Have
+
+**Description:** Tab Nhân viên của màn Thống kê thêm bảng theo phòng ban: Phòng ban, Số nhân viên hiện tại, Số người có bài, Số bài, Lượt xem, Tiền thưởng. Có dòng "Chưa phân phòng ban" và "Không phải nhân viên" để tổng khớp với toàn đối tác.
+
+**Business Rules:**
+- Số nhân viên hiện tại theo phòng ban hiện tại (`user-partners`); số người có bài, số bài, lượt xem, tiền thưởng theo phòng ban lúc nộp của bài (FR-018).
+- Gom theo cấp đang lọc: chưa lọc → theo thương hiệu; lọc thương hiệu → theo công ty; lọc công ty → theo cơ sở.
+- Cùng khoảng thời gian, chiến dịch với bộ lọc màn Thống kê hiện có; xuất được file.
+
+**Acceptance Criteria:**
+- [ ] Tổng các dòng bằng số liệu toàn đối tác cùng bộ lọc
+- [ ] Nhân viên chuyển phòng: bài cũ tính ở phòng cũ
+
+**Dependencies:** FR-015, FR-018
 
 ---
 
@@ -618,7 +647,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 ### NFR-005: Toàn vẹn dữ liệu
 **Priority:** Must Have
 **AC:**
-- [ ] SĐT chuẩn hoá `0xxxxxxxxx` trước khi so; so với cả ba dạng `0xxx` / `xxx` / `+84xxx`
+- [ ] SĐT chuẩn hoá `0xxxxxxxxx` khi lưu (chỉ tham khảo, không dùng để khớp)
 - [ ] Mỗi thay đổi có `import-changes` + audit, truy được ai làm, lúc nào
 **Rationale:** Như Gen Green NFR-004, NFR-005.
 
@@ -634,7 +663,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 **Luồng 1 — Ops dựng danh mục:** chọn đối tác → trang Nơi làm việc → thêm thương hiệu, công ty, cơ sở (gồm "Khác" nếu cần).
 
-**Luồng 2 — Nhân viên tự khai:** đăng nhập → popup xác nhận nhân viên → nhập mã + chọn phòng ban → hệ thống khớp danh sách (FR-008) → thành nhân viên hoặc báo lỗi.
+**Luồng 2 — Nhân viên tự khai:** đăng nhập → popup xác nhận nhân viên → nhập mã → hệ thống khớp danh sách theo mã (FR-008) → thành nhân viên, phòng ban theo danh sách (hoặc "Chưa phân phòng ban"), hoặc báo lỗi.
 
 **Luồng 3 — Import định kỳ:** HR gửi file → Ops chọn đối tác → Import danh sách nhân viên (bật rà soát nếu là danh sách đầy đủ) → xem trước → tick xác nhận nghỉ việc nếu đồng ý → Apply → người dùng nhận thông báo → 7 ngày sau cron gỡ người nghỉ.
 
@@ -649,7 +678,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 | Epic | FR | Nguồn Gen Green | Ưu tiên |
 |---|---|---|---|
 | EPIC-001 Danh mục | FR-001, 002, 003 | V1 FR-010→014, FR-031 | Must |
-| EPIC-002 Gắn phòng ban | FR-004, 005, 006, 007 | V1 FR-009, 015, 018a/b | Must / Should |
+| EPIC-002 Gắn phòng ban | FR-004, 005, 006, 007, 018 | V1 FR-009, 015, 018a/b | Must / Should |
 | EPIC-003 Danh sách nhân viên | FR-008→014 | V2 FR-001→018, V3 FR-018/019 | Must |
 | EPIC-004 Lọc, cột, xuất | FR-015, 016 | V1 FR-019→024, 030; V3 FR-001→007 | Must |
 | EPIC-005 Phân quyền | FR-017 | V2 NFR-003 (IsRoot) | Must |
@@ -663,14 +692,16 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 | D1 | Lưu phòng ban ở đâu | `user-partners`, không lưu `users` | Đa đối tác (2.2) |
 | D2 | Danh sách nhân viên | Mở rộng `manage-codes`, không tạo `employee-registries` | Một nguồn "mã hợp lệ" (2.3) |
 | D3 | Hàng chờ xác minh tay (`pending`) | Không thêm | Ambassador xác nhận ngay theo luật mã hiện có; admin sửa tay bằng chức năng sẵn có |
-| D4 | Popup hồ sơ (SĐT + OTP, email) | Không port | Ambassador có luồng riêng; SĐT đã xác thực dùng để đối chiếu khi có |
+| D4 | Popup hồ sơ (SĐT + OTP, email) | Không port | Ambassador có luồng riêng; SĐT không dùng để khớp (D13) |
 | D5 | Bật tính năng | Không thêm cờ; hiện khi đối tác bật mã nhân viên và có danh mục | Không thêm cấu hình thừa |
 | D6 | Trạng thái sau khi bị gỡ / bị từ chối do lệch | `not_verify` | Cho khai lại nếu được tuyển lại |
 | D7 | Sửa phòng ban trong thời gian chờ gỡ | Không huỷ lịch gỡ | Lịch gỡ do HR quyết |
 | D8 | Phân quyền | 4 quyền RBAC mới + dùng lại `code.import` | Ambassador dùng RBAC, không dùng root |
 | D9 | Cột Hashtag cá nhân, ẩn Ngày tạo, Tổng view, chọn cột khi xuất (V3 Gen Green) | Không làm trong PRD này | Không thuộc phòng ban; là nâng cấp dashboard riêng |
-| D10 | Khớp danh sách lúc xác nhận nhân viên: phòng ban lấy theo đâu | Theo danh sách nhân viên (khác Gen Green: giữ lựa chọn của người dùng, đợi lần import sau mới sửa) | Danh sách HR là nguồn sự thật; tránh số liệu sai tới lần import kế tiếp |
-| D11 | Nhân viên đã khớp danh sách tự sửa phòng ban | Không cho (khác Gen Green: cho sửa) | Sửa xong lần import sau cũng bị đổi lại theo HR; khoá để không gây hiểu nhầm |
+| D10 | Phòng ban lấy theo đâu | Chỉ theo mã nhân viên trong danh sách; người dùng không tự chọn (khác Gen Green V1) | Danh sách HR là nguồn sự thật (review chị Huyền 23/12) |
+| D11 | Người dùng tự sửa phòng ban / tự đổi mã khi đã là nhân viên | Không cho; admin sửa tay ở tab Creator | Tránh đổi phòng, đổi mã tuỳ ý (review chị Huyền 23/12) |
+| D13 | Khớp danh sách | Theo mã trong đối tác, SĐT chỉ tham khảo | Nhiều nhân viên không có SĐT đã xác thực |
+| D14 | Số liệu bài theo phòng nào | Phòng lúc nộp (lưu trên bài); tab Creator theo phòng hiện tại | Báo cáo kỳ trước không bị đổi khi chuyển phòng |
 | D12 | Câu thông báo gỡ nhân viên | Đổi "CBNV của tập đoàn" thành tên đối tác | Ambassador nhiều đối tác, chữ "tập đoàn" chỉ đúng với Vin |
 
 ---
@@ -702,14 +733,24 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 | Kiêm nhiệm nhiều phòng ban | Người kiêm nhiệm chỉ thống kê ở một nơi | Đối tác yêu cầu báo cáo kiêm nhiệm |
 | HR tự upload, đồng bộ API từ hệ thống nhân sự | Ops vẫn phải nhận file thủ công | Đối tác có HRIS và yêu cầu |
 | Xuất file kết quả xem trước | Ops không gửi lại HR bản đối chiếu | HR yêu cầu |
-| Chụp phòng ban tại thời điểm đăng bài | Nhân viên điều chuyển thì số liệu cũ tính theo phòng ban mới | Kế toán cần chi theo phòng ban lịch sử |
+| Tính thưởng theo phòng ban | — | Làm sau, dữ liệu đã có từ FR-018 |
 | Các mục V3 không thuộc phòng ban (D9) | — | PRD nâng cấp dashboard |
 
 ---
 
 ## 12. Open Questions
 
-Không có. Mọi điểm chưa có yêu cầu đã chọn mặc định ở mục 8.
+Cần Business / ADV trả lời (theo review chị Huyền 23/12):
+
+| # | Cần hỏi | Ai trả lời | Ảnh hưởng |
+|---|---|---|---|
+| OQ-1 | HDBank có mấy cấp phòng ban, bao nhiêu phòng, danh sách mã và tên phòng | HDBank | Danh mục đang cố định 3 cấp Thương hiệu, Công ty, Cơ sở |
+| OQ-2 | File nhân sự mẫu có những cột nào, có mã phòng không, mã nhân viên có bị cấp lại cho người khác không | HDBank | Import (FR-009, FR-010) |
+| OQ-3 | Nhân viên đăng nhập bằng email công ty hay mạng xã hội, có bắt buộc nhập mã không | HDBank | Người không có mã sẽ không có phòng |
+| OQ-4 | Bao lâu gửi cập nhật một lần, gửi toàn bộ hay chỉ phần thay đổi | HDBank | Rà soát nghỉ việc |
+| OQ-5 | HDBank dùng web chung hay giữ web riêng | AT | Web `hdbank/` chưa có popup mã nhân viên (FR-005) |
+| OQ-6 | Đồng ý để bài cũ ở lại phòng cũ khi nhân viên chuyển phòng | AT | FR-018 |
+| OQ-7 | Ngày golive và phần nào phải có trong ngày đó | AT | Thứ tự làm |
 
 ---
 
@@ -725,8 +766,8 @@ Không có. Mọi điểm chưa có yêu cầu đã chọn mặc định ở m�
 
 ## 14. Prioritization Summary
 
-- **Must:** FR-001→005, 007→012, 014→017, NFR-001, 003→006
-- **Should:** FR-006, FR-013, NFR-002
+- **Must:** FR-001→005, 007→012, 014→018, NFR-001, 003→006
+- **Should:** FR-006, FR-013, FR-019, NFR-002
 
 ---
 
@@ -752,3 +793,4 @@ Không có. Mọi điểm chưa có yêu cầu đã chọn mặc định ở m�
 |---|---|---|
 | 1.0 | 2026-12-22 | Bản đầu: clone đủ V1 + V2 + phần phòng ban của V3 Gen Green, gắn theo đối tác |
 | 1.1 | 2026-12-23 | Đối chiếu PRD V3 Gen Green: phạm vi rà soát rỗng thì không đánh dấu ai, trang xem trước hiện phạm vi; "Phân loại" 3 giá trị và luật lọc; thêm link PRD V3 |
+| 1.2 | 2026-12-23 | Theo review chị Huyền: lưu phòng ban lên bài lúc nộp + lịch sử chuyển phòng (FR-018); khớp theo mã, bỏ điều kiện SĐT (FR-008, FR-010, FR-011); người dùng không tự chọn/sửa phòng ban, không tự đổi mã khi đã là nhân viên, admin sửa tay (FR-005, FR-006); bảng thống kê theo phòng ban (FR-019); câu hỏi mở cho Business/ADV (mục 12) |
