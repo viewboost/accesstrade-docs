@@ -36,6 +36,7 @@ Chỉ đi khác ở ba loại tình huống, ghi rõ lý do tại chỗ:
 - Gen Green PRD V3 (lọc/cột tab Nội dung, Creator, export, suy phòng ban + phạm vi rà soát): [../../gen-green/registration-grouping/prd-registration-v3-2026-04-30.md](../../gen-green/registration-grouping/prd-registration-v3-2026-04-30.md)
 - Gen Green V3 tổng quan: [../../gen-green/registration-grouping/overview-v3.md](../../gen-green/registration-grouping/overview-v3.md)
 - PRD Mã nhân viên Ambassador (nền của PRD này): [../employee-code/prd-employee-code-2026-08-06.md](../employee-code/prd-employee-code-2026-08-06.md)
+- Tech spec phòng ban cho nhân viên (theo code nhánh `feat/staff-workplace-department`): [techspec-phong-ban-nhan-vien-2026-12-24.md](./techspec-phong-ban-nhan-vien-2026-12-24.md)
 - Code nguồn: `Vin-VCreator/vcreator`, nhánh `develop` @`2041d524` (29/09/2026)
 - Code đích: `AT-Core/ambassador`, nhánh `release` @`bff5c8aea` (18/12/2026)
 
