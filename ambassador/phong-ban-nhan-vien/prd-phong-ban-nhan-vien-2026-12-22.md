@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.5 — đồng bộ với code và tech spec
+**Version:** 1.6 — thêm web riêng HDBank
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -249,7 +249,8 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 - `POST /users/confirm-is-staff` không nhận mã phòng ban từ người dùng; gửi kèm cũng bỏ qua.
 - **Đã là nhân viên thì không tự đổi sang mã khác** (chặn ở API, câu báo: "Bạn đã xác nhận mã nhân viên. Vui lòng liên hệ quản trị viên nếu cần đổi."). Gửi lại đúng mã đang có vẫn được. Muốn đổi mã → admin sửa ở tab Creator (luồng sửa trạng thái nhân viên sẵn có). Cùng nguyên tắc với luật "đã là nhân viên thì không tự gỡ được" đang có.
 - Không có API cho người dùng tự sửa phòng ban.
-- Web `hdbank/` chưa có luồng mã nhân viên: chưa làm trong PRD này, chờ AT trả lời (mục 12).
+- **Web riêng `hdbank/`** (Định chốt 24/12, HDBank giữ web riêng): thêm luồng mã nhân viên y như `fecredit/` (popup xác nhận chỉ nhập mã, đã là nhân viên thì không tự đổi mã/gỡ nhãn) và mục "Thông tin công tác" chỉ xem ở trang tài khoản (FR-006). Đối tác chưa bật mã nhân viên → web giữ như hiện nay.
+- Cùng đợt, nâng `hdbank/` từ Umi 3.5 + React 16 + Node 14 lên **Umi 4 + React 18** (như `admin/`, `creator-app/` đợt bảo mật), ghim bản vá CVE. Giao diện HDBank phải giữ như cũ; QC lại toàn bộ trang HDBank sau khi nâng.
 
 **Acceptance Criteria:**
 - [ ] Nhập mã có phòng ban trong danh sách → tab Creator hiện đúng phòng ban đó
@@ -757,7 +758,7 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 | OQ-2 | File nhân sự mẫu có những cột nào, có mã phòng không, mã nhân viên có bị cấp lại cho người khác không | HDBank | Import (FR-009, FR-010) |
 | OQ-3 | Nhân viên đăng nhập bằng email công ty hay mạng xã hội, có bắt buộc nhập mã không | HDBank | Người không có mã sẽ không có phòng |
 | OQ-4 | Bao lâu gửi cập nhật một lần, gửi toàn bộ hay chỉ phần thay đổi | HDBank | Rà soát nghỉ việc |
-| OQ-5 | HDBank dùng web chung hay giữ web riêng | AT | Web `hdbank/` chưa có popup mã nhân viên (FR-005) |
+| OQ-5 | ~~HDBank dùng web chung hay giữ web riêng~~ Định chốt 24/12: giữ web riêng `hdbank/`, thêm luồng mã nhân viên + phòng ban và nâng lên Umi 4 (FR-005) | — | — |
 | OQ-6 | Đồng ý để bài cũ ở lại phòng cũ khi nhân viên chuyển phòng | AT | FR-018 |
 | OQ-7 | Ngày golive và phần nào phải có trong ngày đó | AT | Thứ tự làm |
 
@@ -806,3 +807,4 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 | 1.3 | 2026-12-23 | Anh Vĩnh chốt: phòng ban 1 cấp (tương ứng cấp Cơ sở/Bộ phận của Gen Green), bỏ Thương hiệu, Công ty. Danh mục `departments`, trường `departmentCode/Name`, cột file "Phòng ban", phạm vi rà soát theo phòng ban, một bộ lọc + một cột, bảng thống kê gom theo phòng ban, quyền `department.*` |
 | 1.4 | 2026-12-24 | Theo comment chị Huyền 23/12: import danh mục phòng ban từ Excel/CSV (FR-002), mã trống tự sinh, thêm `parentName` (đơn vị chủ quản, chỉ tham khảo), tên phòng ban duy nhất trong đối tác, không xoá phòng ban vắng trong file; cập nhật OQ-1 |
 | 1.5 | 2026-12-24 | Đồng bộ với code và tech spec: mã tự sinh lấy số lớn nhất + 1; dấu migration `rbac-v9`; xem import dùng `code.view`; bỏ thông báo "Xác minh thất bại" (4 loại); số ngày chờ gỡ theo env; thêm `INVALID_EMPLOYEE_CODE`; `no_match` luôn 0; import danh mục ghi không transaction; AC chặn gán phòng ban đã ẩn |
+| 1.6 | 2026-12-24 | HDBank giữ web riêng `hdbank/` (đóng OQ-5): thêm luồng mã nhân viên + mục phòng ban chỉ xem như fecredit; nâng `hdbank/` lên Umi 4 + React 18, vá CVE |
