@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.4 — thêm import danh mục phòng ban từ Excel
+**Version:** 1.5 — đồng bộ với code và tech spec
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -193,10 +193,11 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
   - File `.xlsx` hoặc `.csv`, tối đa 5MB, 5.000 dòng. Cột nhận theo tên tiêu đề: **Tên phòng ban** (bắt buộc; nhận cả tiêu đề "Đơn vị"), **Mã phòng ban** (không bắt buộc), **Đơn vị chủ quản** (không bắt buộc; nhận cả "Chi nhánh / Đơn vị chủ quản"), **Thứ tự** (không bắt buộc), STT (bỏ qua). File danh sách HDBank chị Huyền gửi import thẳng được.
   - Khớp phòng ban đã có của đối tác: có mã thì theo mã, không có mã thì theo tên (không phân biệt hoa thường).
   - Khớp được → cập nhật tên, đơn vị chủ quản, thứ tự (ô trống thì giữ giá trị cũ); không đổi trạng thái. Đổi tên → cập nhật tên đã lưu như sửa tay.
-  - Không khớp → tạo mới, trạng thái Hoạt động. Mã trống → hệ thống tự sinh `PB0001`, `PB0002`… theo đối tác, bỏ qua mã đã dùng.
+  - Không khớp → tạo mới, trạng thái Hoạt động. Mã trống → hệ thống tự sinh `PB0001`, `PB0002`… theo đối tác: luôn lấy số PB lớn nhất từng dùng (cả mã còn lưu trên bài nộp) + 1, không lấp chỗ trống, để mã đã đổi đi không bị cấp lại cho phòng khác.
   - Phòng ban có trong hệ thống mà không có trong file: **giữ nguyên, không xoá, không ẩn**.
   - Kiểm cả file trước khi ghi: thiếu tên, trùng tên hoặc trùng mã trong file, mã trong file đang thuộc một phòng ban tên khác mà tên trong file lại trùng một phòng ban khác → báo lỗi theo dòng, **không ghi gì** (cả file hoặc không).
   - Xong hiện tổng kết: số tạo mới, cập nhật, không đổi. Ghi audit.
+  - Bước ghi không chạy transaction: lỗi DB giữa chừng thì phần đã ghi giữ nguyên, import lại cùng file sẽ chạy tiếp (dòng đã ghi thành "không đổi").
 - **Đổi mã hoặc tên** phòng ban: cập nhật các mã/tên đã lưu trên `user-partners` và danh sách nhân viên (sửa lỗi #4 mục 2.4). Không đổi phòng ban đã lưu trên bài (FR-018).
 - Ẩn một phòng ban: không gỡ phòng ban của người đang thuộc phòng đó; chỉ không cho chọn mới (admin sửa tay, import).
 
@@ -204,6 +205,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 - [ ] Đổi tên phòng ban → tab Creator hiện tên mới cho mọi nhân viên thuộc phòng đó
 - [ ] Ẩn một phòng ban → không còn trong ô chọn khi admin sửa tay; người đang thuộc phòng vẫn giữ
 - [ ] Admin phạm vi đối tác A không xem, không sửa được danh mục đối tác B (API trả 403)
+- [ ] Admin sửa trạng thái nhân viên chọn phòng ban đã ẩn → API báo lỗi; nhân viên đang thuộc phòng đã ẩn lưu lại vẫn giữ được
 - [ ] Import file 442 đơn vị HDBank (không có mã) vào đối tác chưa có phòng ban → tạo 442 phòng ban, mã `PB0001`→`PB0442`, đơn vị chủ quản đúng theo file
 - [ ] Import lại cùng file → 0 tạo mới, 0 cập nhật, 442 không đổi
 - [ ] File có hai dòng trùng tên → báo lỗi hai dòng đó, không ghi dòng nào
@@ -343,7 +345,7 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 - Theo một đối tác (chọn ở bộ lọc trang).
 - Chỉ `.xlsx`, tối đa 10MB.
 - Cột tính từ cột "STT": STT, Họ tên, SĐT, Phòng ban (tên hoặc mã phòng ban), Mã NV. Tự nhận dòng tiêu đề (có "STT" hoặc "Họ tên"), bỏ tối đa 5 dòng ghi chú phía trên và dòng ví dụ "VD" (chép parser `employee_registry_parser.go:86-154`).
-- Kiểm từng ô, gom hết lỗi (không dừng ở lỗi đầu). Mã lỗi: `INVALID_STT`, `INVALID_PHONE`, `EMPTY_FULL_NAME`, `EMPTY_DEPARTMENT`, `INVALID_DEPARTMENT`, `EMPTY_EMPLOYEE_CODE`, `DUPLICATE_EMPLOYEE_CODE`; cảnh báo `WARNING_NAME_CASE`.
+- Kiểm từng ô, gom hết lỗi (không dừng ở lỗi đầu). Mã lỗi: `INVALID_STT`, `INVALID_PHONE`, `EMPTY_FULL_NAME`, `EMPTY_DEPARTMENT`, `INVALID_DEPARTMENT`, `EMPTY_EMPLOYEE_CODE`, `INVALID_EMPLOYEE_CODE`, `DUPLICATE_EMPLOYEE_CODE`; cảnh báo `WARNING_NAME_CASE`.
 - Phòng ban phải trùng tên hoặc mã một phòng ban **của đối tác đó** (không phân biệt hoa thường), sửa về đúng tên trong danh mục.
 - Mã NV chuẩn hoá bằng `NormalizeStaffCode` sẵn có.
 - Trên 1000 dòng thì xử lý nền, app hỏi trạng thái mỗi 3 giây, có thanh tiến độ.
@@ -379,7 +381,7 @@ Người dùng không tự chọn phòng ban (FR-005), nên không có API công
 | có | có, đúng tài khoản | còn lại | `unchanged` | Không đổi |
 | có | có, nhưng bản ghi đã gắn tài khoản **khác** | — | `cancelled_mismatch` | Xung đột |
 
-Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `invalid` (Lỗi định dạng), `no_match` (Không khớp).
+Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `invalid` (Lỗi định dạng), `no_match` (Không khớp; giữ ô đếm cho khớp Gen Green, nhưng khớp theo mã nên luôn bằng 0).
 
 - Thứ tự mặc định theo mức ảnh hưởng: Xung đột → Điều chuyển → Cập nhật hồ sơ → Nghi ngờ nghỉ → Tự động duyệt → Thêm mới → Không khớp → Không đổi → Lỗi định dạng.
 - **Rà soát nghỉ việc**: bản ghi `active` của đối tác trong phạm vi rà soát mà vắng trong file. Phạm vi là các phòng ban Admin chọn; để trống thì lấy các phòng ban có mặt trong file. Không dòng nào có phòng ban hợp lệ (phạm vi rỗng) → không đánh dấu ai nghỉ việc (V3 FR-V3-019). Phạm vi đã chốt lưu vào đợt import để bước áp dụng dùng lại.
@@ -462,14 +464,13 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 
 **Priority:** Should Have
 
-**Description:** Chép năm loại thông báo của Gen Green (`notification.properties:25-42`), sửa chữ "tập đoàn" thành tên đối tác:
+**Description:** Chép bốn loại thông báo của Gen Green (`notification.properties:25-42`), sửa chữ "tập đoàn" thành tên đối tác. Bỏ loại "Xác minh thất bại": khớp theo mã nên không còn trường hợp nào gỡ nhân viên vì lệch thông tin (FR-010, FR-011).
 
 | Loại | Tiêu đề | Nội dung |
 |---|---|---|
 | Xác minh thành công | Xác minh nhân viên thành công | Thông tin bạn cung cấp đã được xác minh thành công. |
-| Xác minh thất bại | Xác minh nhân viên thất bại | Vui lòng kiểm tra lại thông tin của bạn. Lý do: %s |
 | Đổi nơi làm việc | Cập nhật nơi làm việc | Nơi làm việc của bạn đã được cập nhật theo dữ liệu mới |
-| Hẹn gỡ | Mã nhân viên của bạn không còn hợp lệ | Bạn không còn trong danh sách nhân viên của %s, tài khoản của bạn sẽ hoạt động như người tham gia thông thường sau 7 ngày. |
+| Hẹn gỡ | Mã nhân viên của bạn không còn hợp lệ | Bạn không còn trong danh sách nhân viên của %s, tài khoản của bạn sẽ hoạt động như người tham gia thông thường sau %d ngày. (số ngày lấy từ `STAFF_REMOVAL_GRACE_PERIOD`, mặc định 7) |
 | Đã gỡ | Mã nhân viên của bạn không còn hợp lệ | Bạn không còn trong danh sách nhân viên của %s, tài khoản của bạn đã chuyển sang hoạt động như người tham gia thông thường. |
 
 **Business Rules:** Câu đặt trong `notification.properties` vi/en; gửi qua `Notification().Push` sẵn có.
@@ -600,12 +601,13 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 |---|---|
 | `department.view` | Xem trang Phòng ban |
 | `department.edit` | Thêm, sửa, ẩn phòng ban |
-| `code.import` (có sẵn) | Import danh sách nhân viên, xem trước, huỷ |
+| `code.import` (có sẵn) | Upload file danh sách nhân viên, huỷ đợt import |
+| `code.view` (có sẵn) | Xem trạng thái, trang xem trước, lịch sử import |
 | `employee_registry.apply` | Áp dụng đợt import (đổi trạng thái nhân viên hàng loạt) |
 | `employee_registry.rollback` | Hoàn tác đợt import |
 
 **Business Rules:**
-- Khai hằng số trong `constants/permission.go`, gắn route ở `registry_routes.go`, thêm vào `SeedRoles` và một bước `rbac-v8` trong `rbacMigrations` (test ép hai chỗ khớp).
+- Khai hằng số trong `constants/permission.go`, gắn route ở `registry_routes.go`, thêm vào `SeedRoles` và một bước `rbac-v9` trong `rbacMigrations` (develop đã dùng `rbac-v8` cho Theo dõi crawl) (test ép hai chỗ khớp).
 - `rbac-admin-full` dùng danh sách cố định → thêm 4 quyền mới vào danh sách đó.
 - Lọc và cột phòng ban dùng quyền xem sẵn có của từng màn.
 
@@ -803,3 +805,4 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 | 1.2 | 2026-12-23 | Theo review chị Huyền: lưu phòng ban lên bài lúc nộp + lịch sử chuyển phòng (FR-018); khớp theo mã, bỏ điều kiện SĐT (FR-008, FR-010, FR-011); người dùng không tự chọn/sửa phòng ban, không tự đổi mã khi đã là nhân viên, admin sửa tay (FR-005, FR-006); bảng thống kê theo phòng ban (FR-019); câu hỏi mở cho Business/ADV (mục 12) |
 | 1.3 | 2026-12-23 | Anh Vĩnh chốt: phòng ban 1 cấp (tương ứng cấp Cơ sở/Bộ phận của Gen Green), bỏ Thương hiệu, Công ty. Danh mục `departments`, trường `departmentCode/Name`, cột file "Phòng ban", phạm vi rà soát theo phòng ban, một bộ lọc + một cột, bảng thống kê gom theo phòng ban, quyền `department.*` |
 | 1.4 | 2026-12-24 | Theo comment chị Huyền 23/12: import danh mục phòng ban từ Excel/CSV (FR-002), mã trống tự sinh, thêm `parentName` (đơn vị chủ quản, chỉ tham khảo), tên phòng ban duy nhất trong đối tác, không xoá phòng ban vắng trong file; cập nhật OQ-1 |
+| 1.5 | 2026-12-24 | Đồng bộ với code và tech spec: mã tự sinh lấy số lớn nhất + 1; dấu migration `rbac-v9`; xem import dùng `code.view`; bỏ thông báo "Xác minh thất bại" (4 loại); số ngày chờ gỡ theo env; thêm `INVALID_EMPLOYEE_CODE`; `no_match` luôn 0; import danh mục ghi không transaction; AC chặn gán phòng ban đã ẩn |

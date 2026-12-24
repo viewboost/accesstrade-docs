@@ -8,8 +8,8 @@
 | Người review | Vinh Nguyễn |
 | Version | 1.0 |
 | Trạng thái | Draft, chờ review |
-| PRD | [prd-phong-ban-nhan-vien-2026-12-22.md](./prd-phong-ban-nhan-vien-2026-12-22.md) (v1.4) |
-| Code | Repo `AT-Core/ambassador`, nhánh `feat/staff-workplace-department`, cắt từ `release` @`bff5c8aea`. PR #418 → `release`, PR #419 → `develop` |
+| PRD | [prd-phong-ban-nhan-vien-2026-12-22.md](./prd-phong-ban-nhan-vien-2026-12-22.md) (v1.5) |
+| Code | Repo `AT-Core/ambassador`, nhánh `feat/staff-workplace-department` @`734605e9d`, cắt từ `release` @`bff5c8aea`. PR #418 → `release`, PR #419 → `develop` (đã merge, deploy dev 24/12) |
 | Tài liệu nền | [techspec-employee-code-2026-08-06.md](../employee-code/techspec-employee-code-2026-08-06.md) (luồng mã nhân viên) |
 
 Tài liệu này mô tả đúng những gì code trên nhánh đang làm. Chỗ code khác PRD ghi ở §15. Đường dẫn tính từ gốc repo `ambassador/`.
@@ -95,7 +95,6 @@ Phòng ban chỉ hiện khi đối tác bật mã nhân viên và có ít nhất
 
 ### 1.4 Còn chờ chốt
 
-- Admin sửa tay đang chọn được phòng ban đã ẩn (§15, mục 3). Đề xuất sửa code theo PRD.
 - OQ-5 (AT): web `hdbank/` chưa có luồng mã nhân viên, nên HDBank chưa dùng được phần nhân viên tự xác nhận.
 - OQ-1 → OQ-7 của PRD (HDBank, AT) không chặn code.
 
@@ -243,7 +242,7 @@ Code: `backend/pkg/admin/service/department.go`, `department_import.go`.
 - Không ghi `department-histories`: đây không phải chuyển phòng.
 - Không chạy transaction. Hỏng giữa chừng thì bấm Lưu lại; bộ lọc vẫn theo mã cũ cho tới khi xong.
 
-Ẩn một phòng ban: không gỡ ai. Import danh sách nhân viên không khớp được phòng đã ẩn (`INVALID_DEPARTMENT`). Admin sửa tay vẫn chọn được (§15, mục 3).
+Ẩn một phòng ban: không gỡ ai. Import danh sách nhân viên không khớp được phòng đã ẩn (`INVALID_DEPARTMENT`). Admin sửa tay cũng không gán mới được phòng đã ẩn; người đang thuộc phòng đó giữ nguyên được (`backend/pkg/admin/service/staff_status.go`, commit `734605e9d`).
 
 ### 6.3 Mã tự sinh
 
@@ -681,13 +680,15 @@ Khi `develop` gộp nhánh này: thứ tự trong `rbacMigrations` phải là `.
 - Popup `ModalStaffCode` ở `frontend/`, `fecredit/`, `creator-app/` giữ nguyên.
 - `frontend/` không có mục nhân viên ở trang tài khoản nên không đổi.
 
-## 15. Chỗ code khác PRD
+## 15. Chỗ code khác PRD v1.4 (đã xử lý)
 
-| # | PRD v1.4 | Code | Đề xuất |
+PRD v1.5 đã sửa theo các mục "Sửa PRD"/"Ghi rõ"/"Giữ" dưới đây; mục 3 đã sửa code.
+
+| # | PRD v1.4 | Code | Xử lý |
 |---|---|---|---|
 | 1 | FR-017: bước `rbac-v8` | `rbac-v9`, test dấu migration nới (§14.2) | Sửa PRD |
 | 2 | FR-017: `code.import` cho import, xem trước, huỷ | Tải file, huỷ = `code.import`; xem trạng thái, xem trước, lịch sử = `code.view` | Giữ code: xem là quyền xem. Sửa PRD |
-| 3 | FR-002: ẩn phòng ban thì không cho chọn mới khi admin sửa tay | Hộp sửa trạng thái hiện cả phòng đã ẩn (nhãn "(Ẩn)"); `PUT /staff-status` không kiểm `status` (`backend/pkg/admin/service/staff_status.go:114-121`) | Sửa code: modal chỉ hiện phòng `active`, backend từ chối phòng `inactive` (trừ khi giữ nguyên phòng đang có) |
+| 3 | FR-002: ẩn phòng ban thì không cho chọn mới khi admin sửa tay | Hộp sửa trạng thái hiện cả phòng đã ẩn (nhãn "(Ẩn)"); `PUT /staff-status` không kiểm `status` (`backend/pkg/admin/service/staff_status.go:114-121`) | Đã sửa code (`734605e9d`): modal chỉ hiện phòng `active` + phòng đang thuộc, backend từ chối gán mới phòng `inactive` (`DepartmentKeyInactive`), có test tích hợp |
 | 4 | FR-013: năm loại thông báo | Bốn loại được gửi. "Xác minh thất bại" có câu nhưng không đường nào gửi: v1.2 bỏ từ chối theo SĐT, Xung đột không thông báo | Sửa PRD: bỏ loại này |
 | 5 | FR-013: câu Hẹn gỡ "sau 7 ngày" | Số ngày lấy từ `STAFF_REMOVAL_GRACE_PERIOD`, làm tròn lên, tối thiểu 1 | Giữ code |
 | 6 | FR-009: danh sách mã lỗi | Thêm `INVALID_EMPLOYEE_CODE`. SĐT bắt buộc, STT bắt buộc 5 chữ số (như Gen Green); SĐT chỉ không dùng để khớp | Ghi rõ vào PRD |
@@ -761,7 +762,6 @@ Chưa chạy trong lần này: toàn bộ `go test ./...` (cả test ngoài tín
 
 ### 19.2 Việc chưa làm
 
-- §15 mục 3: chặn chọn phòng ban đã ẩn khi Admin sửa tay.
 - Web `hdbank/` chưa có luồng mã nhân viên (OQ-5). HDBank hiện chỉ có nhân viên qua import + Admin sửa tay.
 - `creator-app/` chưa build local sau thay đổi; cần kiểm trên dev.
 - Chưa có API, màn xem `department-histories`.
