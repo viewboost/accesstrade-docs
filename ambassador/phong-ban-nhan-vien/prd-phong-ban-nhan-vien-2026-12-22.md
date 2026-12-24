@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.3 — phòng ban 1 cấp (anh Vĩnh chốt 23/12)
+**Version:** 1.4 — thêm import danh mục phòng ban từ Excel
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -160,10 +160,12 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 **Priority:** Must Have
 
-**Description:** Collection `departments`, mỗi bản ghi là một phòng ban của một đối tác: `partner`, `code`, `name`, `order`, `status` (`active`/`inactive`), `createdAt`, `updatedAt`.
+**Description:** Collection `departments`, mỗi bản ghi là một phòng ban của một đối tác: `partner`, `code`, `name`, `parentName` (đơn vị chủ quản, chỉ tham khảo, có thể trống), `order`, `status` (`active`/`inactive`), `createdAt`, `updatedAt`.
 
 **Business Rules:**
 - `code` duy nhất trong một đối tác. Hai đối tác dùng trùng mã được.
+- `name` duy nhất trong một đối tác (không phân biệt hoa thường, bỏ khoảng trắng thừa), vì import danh sách nhân viên và import danh mục khớp theo tên.
+- `parentName` (ví dụ HDBank: "Chi nhánh An Giang" là đơn vị chủ quản của "Phòng giao dịch Châu Phú") chỉ để hiển thị và tìm kiếm. Không phải cấp phòng ban, không dùng để lọc hay thống kê.
 - Sắp xếp hiển thị: `order` giảm dần, rồi `name` (như Gen Green).
 - Lựa chọn "Khác" là bản ghi bình thường, Admin tự tạo.
 
@@ -183,9 +185,17 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 **Business Rules:**
 - Bộ lọc đối tác ở đầu trang. Admin chỉ thấy đối tác trong phạm vi của mình.
-- Danh sách, tìm theo tên/mã, lọc trạng thái, thêm, sửa, bật/ẩn (`PATCH /:id/status`). Không xoá cứng.
-- Cột: Mã, Tên phòng ban, Thứ tự, Trạng thái (Hoạt động / Ẩn), Ngày tạo, Thao tác.
-- Form: Mã, Tên phòng ban, "Thứ tự (order lớn hơn sẽ hiển thị trước)".
+- Danh sách, tìm theo tên/mã/đơn vị chủ quản, lọc trạng thái, thêm, sửa, bật/ẩn (`PATCH /:id/status`). Không xoá cứng.
+- Cột: Mã, Tên phòng ban, Đơn vị chủ quản, Thứ tự, Trạng thái (Hoạt động / Ẩn), Ngày tạo, Thao tác.
+- Form: Mã (để trống thì hệ thống tự sinh), Tên phòng ban, Đơn vị chủ quản (không bắt buộc), "Thứ tự (order lớn hơn sẽ hiển thị trước)".
+- **Import danh mục từ Excel** (nút "Import phòng ban" + "Tải file mẫu", quyền `department.edit`), cho đối tác có nhiều phòng ban (HDBank 442 đơn vị):
+  - File `.xlsx` hoặc `.csv`, tối đa 5MB, 5.000 dòng. Cột nhận theo tên tiêu đề: **Tên phòng ban** (bắt buộc; nhận cả tiêu đề "Đơn vị"), **Mã phòng ban** (không bắt buộc), **Đơn vị chủ quản** (không bắt buộc; nhận cả "Chi nhánh / Đơn vị chủ quản"), **Thứ tự** (không bắt buộc), STT (bỏ qua). File danh sách HDBank chị Huyền gửi import thẳng được.
+  - Khớp phòng ban đã có của đối tác: có mã thì theo mã, không có mã thì theo tên (không phân biệt hoa thường).
+  - Khớp được → cập nhật tên, đơn vị chủ quản, thứ tự (ô trống thì giữ giá trị cũ); không đổi trạng thái. Đổi tên → cập nhật tên đã lưu như sửa tay.
+  - Không khớp → tạo mới, trạng thái Hoạt động. Mã trống → hệ thống tự sinh `PB0001`, `PB0002`… theo đối tác, bỏ qua mã đã dùng.
+  - Phòng ban có trong hệ thống mà không có trong file: **giữ nguyên, không xoá, không ẩn**.
+  - Kiểm cả file trước khi ghi: thiếu tên, trùng tên hoặc trùng mã trong file, mã trong file đang thuộc một phòng ban tên khác mà tên trong file lại trùng một phòng ban khác → báo lỗi theo dòng, **không ghi gì** (cả file hoặc không).
+  - Xong hiện tổng kết: số tạo mới, cập nhật, không đổi. Ghi audit.
 - **Đổi mã hoặc tên** phòng ban: cập nhật các mã/tên đã lưu trên `user-partners` và danh sách nhân viên (sửa lỗi #4 mục 2.4). Không đổi phòng ban đã lưu trên bài (FR-018).
 - Ẩn một phòng ban: không gỡ phòng ban của người đang thuộc phòng đó; chỉ không cho chọn mới (admin sửa tay, import).
 
@@ -193,8 +203,10 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 - [ ] Đổi tên phòng ban → tab Creator hiện tên mới cho mọi nhân viên thuộc phòng đó
 - [ ] Ẩn một phòng ban → không còn trong ô chọn khi admin sửa tay; người đang thuộc phòng vẫn giữ
 - [ ] Admin phạm vi đối tác A không xem, không sửa được danh mục đối tác B (API trả 403)
-
-**Dependencies:** FR-001, FR-017
+- [ ] Import file 442 đơn vị HDBank (không có mã) vào đối tác chưa có phòng ban → tạo 442 phòng ban, mã `PB0001`→`PB0442`, đơn vị chủ quản đúng theo file
+- [ ] Import lại cùng file → 0 tạo mới, 0 cập nhật, 442 không đổi
+- [ ] File có hai dòng trùng tên → báo lỗi hai dòng đó, không ghi dòng nào
+- [ ] Phòng ban có trong hệ thống mà vắng trong file → vẫn còn, trạng thái không đổi
 
 ---
 
@@ -738,7 +750,7 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 
 | # | Cần hỏi | Ai trả lời | Ảnh hưởng |
 |---|---|---|---|
-| OQ-1 | Danh sách mã và tên phòng ban của HDBank | HDBank | Dựng danh mục (FR-001) |
+| OQ-1 | ~~Danh sách mã và tên phòng ban của HDBank~~ Đã có 442 đơn vị (`danh-sach-don-vi-hdbank-2026-12-23.csv`), chưa có mã → hệ thống tự sinh. Còn hỏi: "Ban Điều hành", "Khác" thuộc đơn vị chủ quản nào | HDBank | Dựng danh mục (FR-001, FR-002) |
 | OQ-2 | File nhân sự mẫu có những cột nào, có mã phòng không, mã nhân viên có bị cấp lại cho người khác không | HDBank | Import (FR-009, FR-010) |
 | OQ-3 | Nhân viên đăng nhập bằng email công ty hay mạng xã hội, có bắt buộc nhập mã không | HDBank | Người không có mã sẽ không có phòng |
 | OQ-4 | Bao lâu gửi cập nhật một lần, gửi toàn bộ hay chỉ phần thay đổi | HDBank | Rà soát nghỉ việc |
@@ -789,3 +801,4 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 | 1.1 | 2026-12-23 | Đối chiếu PRD V3 Gen Green: phạm vi rà soát rỗng thì không đánh dấu ai, trang xem trước hiện phạm vi; "Phân loại" 3 giá trị và luật lọc; thêm link PRD V3 |
 | 1.2 | 2026-12-23 | Theo review chị Huyền: lưu phòng ban lên bài lúc nộp + lịch sử chuyển phòng (FR-018); khớp theo mã, bỏ điều kiện SĐT (FR-008, FR-010, FR-011); người dùng không tự chọn/sửa phòng ban, không tự đổi mã khi đã là nhân viên, admin sửa tay (FR-005, FR-006); bảng thống kê theo phòng ban (FR-019); câu hỏi mở cho Business/ADV (mục 12) |
 | 1.3 | 2026-12-23 | Anh Vĩnh chốt: phòng ban 1 cấp (tương ứng cấp Cơ sở/Bộ phận của Gen Green), bỏ Thương hiệu, Công ty. Danh mục `departments`, trường `departmentCode/Name`, cột file "Phòng ban", phạm vi rà soát theo phòng ban, một bộ lọc + một cột, bảng thống kê gom theo phòng ban, quyền `department.*` |
+| 1.4 | 2026-12-24 | Theo comment chị Huyền 23/12: import danh mục phòng ban từ Excel/CSV (FR-002), mã trống tự sinh, thêm `parentName` (đơn vị chủ quản, chỉ tham khảo), tên phòng ban duy nhất trong đối tác, không xoá phòng ban vắng trong file; cập nhật OQ-1 |
