@@ -100,7 +100,16 @@ Phòng ban chỉ hiện khi đối tác bật mã nhân viên và có ít nhất
 
 ## 1A. Thay đổi theo PRD v1.7 (đang code)
 
-Chưa có trong `5c12331a4`. Theo use case + mockup 0.4, 10 chốt 24/12, review 25/12.
+Theo use case + mockup 0.4, 10 chốt 24/12, review 25/12. Các mục sau tả code ở `5c12331a4` (đã push).
+
+Tình trạng lúc viết (25/12):
+
+| Phần | Tình trạng |
+|---|---|
+| `admin/` | Đã commit ở máy dev, chưa push (`69136870c`, `35fc023d7`) |
+| `frontend/` | Đã commit ở máy dev, chưa push (`80a4023fc`) |
+| Backend (API, khớp, đợt import, `rbac-v10`) | Chưa có commit. Giao diện ở trên chưa chạy được đầy đủ khi thiếu phần này |
+| `hdbank/` phần phòng ban theo v1.7 | Chưa có commit |
 
 ### Dữ liệu
 
@@ -132,6 +141,7 @@ Luật của `confirm-is-staff`:
 |---|---|
 | `POST /departments/hide-all {partner}` | Ẩn mọi phòng, tắt tính năng cho đối tác |
 | Trang Phòng ban | Bỏ ô và cột Thứ tự, Ngày tạo ở FE; backend giữ `order` |
+| Trang Mã nhân viên | Đối tác chưa bật mã nhân viên vẫn import được danh sách (import xong rồi bật) |
 | Import danh mục | Phòng mã `PBxxxx` mà file có mã thật và tên khớp → đổi mã, cập nhật mã trên `user-partners`, `manage-codes`; tổng kết thêm số "Đổi mã". Phòng đã có mã thật khác → lỗi |
 | Đọc file nhân viên | Cột theo tên tiêu đề; chỉ Mã NV bắt buộc; cột SĐT bỏ qua; ô trống giữ giá trị cũ; phòng có ghi mà không có trong danh mục → dòng lỗi |
 | Khớp | Thêm `info_updated` "Cập nhật thông tin" (đã khớp tài khoản, chỉ đổi họ tên): cập nhật bản ghi, không đổi trạng thái, không thông báo. Counters thêm `infoUpdated` |

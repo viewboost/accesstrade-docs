@@ -583,7 +583,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 **Description:** Trang `/manage-code`:
 - Thêm cột (chép bảng Gen Green, bỏ SĐT): Mã NV, Họ tên, Phòng ban, Trạng thái (Đang làm việc / Đang xử lý nghỉ việc / Đã nghỉ việc), Tài khoản (Đã khớp / Chưa khớp), Ngày import.
 - Đối tác chưa có mã nào: khung nhắc "Đối tác chưa có mã nhân viên nào. Nhân viên chưa thể xác nhận trên web. Import danh sách nhân viên để mở tính năng."
-- Đối tác không bật mã nhân viên: khung báo mọi người gửi bài bình thường, khoá nút import.
+- Đối tác không bật mã nhân viên: khung báo mọi người gửi bài bình thường. Vẫn import được danh sách, để import xong rồi mới bật (khác mockup: mockup khoá nút).
 - Bộ lọc: phòng ban **đọc từ danh mục đối tác** (sửa lỗi #5), trạng thái, đã khớp/chưa khớp, tìm theo mã/tên.
 - Nút "Import danh sách nhân viên" (FR-009) và "Lịch sử import".
 - Trang **Lịch sử import**: danh sách đợt (thời gian, người upload, tên file, số đếm, trạng thái), lọc trạng thái + khoảng ngày, bấm vào xem trang xem trước, nút Hoàn tác (chỉ đợt mới nhất, đợt khác hiện lý do).
@@ -957,7 +957,8 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 Nhánh `feat/staff-workplace-department` (cắt từ `release`), PR AT-Core/ambassador#418 → `release`, #419 → `develop` (đã merge, deploy dev 24/12).
 
 - Đã code (@`5c12331a4`): danh mục một cấp, import danh sách, lọc/thống kê, phòng ban theo danh sách; `hdbank/` có popup mã nhân viên, mục phòng ban chỉ xem, đa ngôn ngữ vi/en.
-- Đang code theo v1.7: ô chọn phòng ban và các popup trên `frontend/`, `hdbank/`; API FR-003, FR-006; 10 chốt 24/12; `rbac-v10`.
+- Đã commit ở máy dev, chưa push (@`80a4023fc`): phần giao diện v1.7 của `admin/` và `frontend/`.
+- Chưa có commit: backend theo v1.7 (API FR-003, FR-006, 10 chốt 24/12, `rbac-v10`) và `hdbank/`.
 
 ---
 
