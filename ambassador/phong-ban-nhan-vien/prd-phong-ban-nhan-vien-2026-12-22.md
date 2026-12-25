@@ -280,7 +280,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 **Business Rules — popup xác nhận (người chưa là nhân viên):**
 - Đối tác có phòng ban: nút "Xác nhận" khoá khi thiếu mã hoặc chưa chọn phòng. Ghi chú dưới ô phòng: "Chọn phòng ban để bài của bạn được tính cho đơn vị. Sau khi xác nhận, bạn không tự đổi được."
 - Đối tác không có phòng ban: popup chỉ có ô mã, không có chữ "phòng ban" ở đâu.
-- Đối tác chưa import mã nào: không có ô nhập mã, chỉ báo "Nếu bạn là nhân viên {đối tác}, vui lòng liên hệ bộ phận hỗ trợ để được ghi nhận." API cũng từ chối.
+- Đối tác **bật kiểm mã theo danh sách** mà chưa import mã nào: không có ô nhập mã, chỉ báo "Nếu bạn là nhân viên {đối tác}, vui lòng liên hệ bộ phận hỗ trợ để được ghi nhận." (khi đó mã nào nhập vào cũng bị từ chối "không hợp lệ" theo luật hiện có). Đối tác tắt kiểm mã thì popup nhập mã như cũ dù danh sách trống, để đối tác không dùng danh sách giữ nguyên hành vi (tiêu chí nghiệm thu 1).
 - "Để sau": đóng popup, chưa nộp được bài ở chiến dịch dành cho nhân viên.
 
 **Business Rules — `POST /users/confirm-is-staff`** (thêm `departmentCode`: không gửi, `"?"` = Chưa rõ, hoặc mã phòng ban):
@@ -318,7 +318,8 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 - [ ] Danh sách ghi phòng A, người dùng chọn phòng B → lưu phòng A và hiện câu "Theo danh sách của …"
 - [ ] Danh sách không ghi phòng, chọn phòng B → lưu phòng B; chọn "Chưa rõ" → "Chưa phân phòng ban", gửi bài không bị hỏi lại
 - [ ] Mã "Đã nghỉ việc" + tắt kiểm mã → vẫn bị từ chối
-- [ ] Đối tác chưa import mã nào → không có ô nhập mã
+- [ ] Đối tác bật kiểm mã, chưa import mã nào → không có ô nhập mã
+- [ ] Đối tác tắt kiểm mã, chưa import mã nào → popup nhập mã như cũ, nhập mã tự do vẫn thành nhân viên
 - [ ] Đối tác không có phòng ban: popup chỉ có ô mã; nhân viên đổi sang mã khác vẫn được như trước
 - [ ] Đối tác có phòng ban: nhân viên gửi mã khác → bị từ chối, `user-partners` không đổi
 
@@ -335,7 +336,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 | Tình trạng | Hiện gì |
 |---|---|
-| Chưa là nhân viên | Nút "Nhập mã nhân viên" (mở popup FR-005). Đối tác chưa import mã: câu báo liên hệ bộ phận hỗ trợ |
+| Chưa là nhân viên | Nút "Nhập mã nhân viên" (mở popup FR-005). Đối tác bật kiểm mã mà chưa import mã: câu báo liên hệ bộ phận hỗ trợ |
 | Nhân viên, chưa có phòng | Mã nhân viên, "Chưa phân phòng ban", nút "Chọn phòng ban" (chọn một lần) |
 | Nhân viên, đã có phòng | Mã nhân viên, phòng ban (chỉ xem), "Cần đổi phòng ban, vui lòng liên hệ quản trị viên." |
 | Đối tác không có phòng ban | Không có ô phòng ban |
@@ -918,7 +919,7 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 | OQ-6 | ~~Đồng ý để bài cũ ở lại phòng cũ khi nhân viên chuyển phòng~~ Đã chốt: ở lại phòng cũ (FR-018, D14) | — | — |
 | OQ-7 | Ngày golive và phần nào phải có trong ngày đó | AT | Thứ tự làm |
 | OQ-8 | `ops_manager` hiện không có `code.view`, `code.import`, `user_partner.edit_staff_status` nên được cấp quyền Apply nhưng chưa vào được trang Mã nhân viên để import, chưa sửa được phòng ban. Cấp thêm không? | AT | FR-017 |
-| OQ-9 | Luật "chưa import mã thì không có ô mã" đang áp cho mọi đối tác bật mã nhân viên, kể cả đối tác không dùng phòng ban và đang tắt kiểm mã (hiện họ nhập mã tự do được). Chỉ áp cho đối tác có phòng ban hoặc đang bật kiểm mã? | Chị Huyền, anh Vĩnh | FR-005, FR-021 |
+| OQ-9 | ~~Luật "chưa import mã thì không có ô mã" áp cho mọi đối tác~~ Đã chốt 25/12: chỉ áp khi đối tác bật kiểm mã theo danh sách (`requireCodeList`) mà danh sách trống; tắt kiểm mã giữ như cũ | — | — |
 
 ---
 
@@ -928,7 +929,6 @@ Cần Business / ADV trả lời (theo review chị Huyền 23/12):
 |---|---|---|
 | Ops bật rà soát với file chỉ có một phần nhân sự → đánh dấu nghỉ nhầm hàng loạt | Cao | Rà soát mặc định tắt; checkbox xác nhận lần hai; thời gian chờ 7 ngày; hoàn tác |
 | Popup chỉ kiểm mã, không kiểm đúng người: biết mã chưa ai dùng của người khác là nhập được | Trung bình | Mã cấp cho đối tác nên có phần ngẫu nhiên; admin gỡ được |
-| Đối tác bật mã nhân viên nhưng chưa có mã nào sẽ không xác nhận được nữa (OQ-9) | Cao | Trước khi deploy, rà đối tác đang bật mã nhân viên mà danh sách rỗng |
 | Người chưa xác nhận mã cũng thấy tên các phòng ban | Thấp | API bắt đăng nhập |
 | Hoàn tác ghi đè thay đổi người dùng tự làm sau áp dụng | Trung bình | Cảnh báo ở hộp xác nhận |
 | Đổi tên danh mục khi nhiều nhân viên → cập nhật hàng loạt chậm | Thấp | Cập nhật theo lô, chạy nền nếu vượt ngưỡng |
