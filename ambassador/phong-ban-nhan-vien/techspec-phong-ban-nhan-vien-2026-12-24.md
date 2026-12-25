@@ -3,16 +3,16 @@
 | Mục | Giá trị |
 |---|---|
 | Dự án | KOC Ambassador, phòng ban cho nhân viên (clone tính năng nơi làm việc của Gen Green, một cấp) |
-| Ngày | 2026-12-24 |
+| Ngày | 2026-12-25 |
 | Người viết | Nguyễn Đăng Định |
 | Người review | Vinh Nguyễn |
-| Version | 1.0 |
+| Version | 1.1 |
 | Trạng thái | Draft, chờ review |
-| PRD | [prd-phong-ban-nhan-vien-2026-12-22.md](./prd-phong-ban-nhan-vien-2026-12-22.md) (v1.5) |
-| Code | Repo `AT-Core/ambassador`, nhánh `feat/staff-workplace-department` @`734605e9d`, cắt từ `release` @`bff5c8aea`. PR #418 → `release`, PR #419 → `develop` (đã merge, deploy dev 24/12) |
+| PRD | [prd-phong-ban-nhan-vien-2026-12-22.md](./prd-phong-ban-nhan-vien-2026-12-22.md) (v1.7). Use case và mockup 0.4 cùng thư mục |
+| Code | Repo `AT-Core/ambassador`, nhánh `feat/staff-workplace-department` @`5c12331a4`, cắt từ `release` @`bff5c8aea`. PR #418 → `release`, PR #419 → `develop` (đã merge, deploy dev 24/12) |
 | Tài liệu nền | [techspec-employee-code-2026-08-06.md](../employee-code/techspec-employee-code-2026-08-06.md) (luồng mã nhân viên) |
 
-Tài liệu này mô tả đúng những gì code trên nhánh đang làm. Chỗ code khác PRD ghi ở §15. Đường dẫn tính từ gốc repo `ambassador/`.
+Tài liệu này mô tả code đã commit trên nhánh. **Phần PRD v1.7 đổi mà code đang làm, chưa commit, ghi ở §1A**; chỗ nào §1A nói khác các mục sau thì theo §1A. Chỗ code khác PRD ghi ở §15. Đường dẫn tính từ gốc repo `ambassador/`.
 
 ## 1. Tóm tắt
 
@@ -26,9 +26,9 @@ Ops muốn trả lời "phòng X có bao nhiêu nhân viên tham gia chiến d�
 
 1. Danh mục phòng ban phẳng (một cấp) theo từng đối tác: collection mới `departments`.
 2. Phòng ban của nhân viên lưu trên `user-partners` (`departmentCode`, `departmentName`), cạnh `statusStaff`, `staffCode`.
-3. Danh sách nhân viên do HR gửi là chính `manage-codes`, thêm họ tên, SĐT, phòng ban, trạng thái làm việc.
+3. Danh sách nhân viên do HR gửi là chính `manage-codes`, thêm họ tên, phòng ban, trạng thái làm việc.
 4. Import danh sách nhân viên có bước xem trước 9 loại thay đổi, rồi Áp dụng, Huỷ hoặc Hoàn tác.
-5. Người dùng không tự chọn phòng ban. Phòng ban lấy theo mã nhân viên trong danh sách.
+5. Người dùng chọn phòng ban khi xác nhận nhân viên; danh sách của đối tác có ghi phòng thì lấy theo danh sách (§1A).
 6. Bài nộp lưu bản chụp phòng ban lúc nộp (`contents.staffSnapshot`). Chuyển phòng không làm đổi số liệu cũ.
 7. HR xác nhận nghỉ việc thì sau 7 ngày cron mới gỡ tư cách nhân viên.
 8. Lọc, cột, xuất theo phòng ban ở tab Creator, Nội dung, Thống kê nhân viên; thêm bảng thống kê theo phòng ban.
@@ -59,8 +59,8 @@ Phòng ban chỉ hiện khi đối tác bật mã nhân viên và có ít nhất
    Ví dụ: A ở `PB0005` nộp 3 bài. Import chuyển A sang `PB0007`. A nộp thêm 2 bài. Tab Nội dung lọc `PB0005` ra 3 bài, lọc `PB0007` ra 2 bài. Tab Creator hiện A ở `PB0007`. Bảng theo phòng ban: số nhân viên hiện tại của `PB0007` có A; số bài `PB0005` là 3, `PB0007` là 2.
 
 6. Khớp danh sách theo gì?
-   Theo mã nhân viên trong cùng đối tác. SĐT, họ tên trong file chỉ để lưu và xem.
-   Ví dụ: file có `HD123`, SĐT `0901111111`. Tài khoản giữ mã `HD123` chưa có SĐT trên hệ thống. Kết quả vẫn là Tự động duyệt.
+   Theo mã nhân viên trong cùng đối tác. File không có SĐT.
+   Ví dụ: file có `HD123`, tài khoản giữ mã `HD123` chưa là nhân viên. Kết quả là Tự động duyệt.
 
 7. Import danh sách nhân viên có an toàn khi bấm hai lần, hai người cùng làm không?
    Mỗi đối tác chỉ một đợt chưa xong (`preview` hoặc `processing`). Tạo đợt thứ hai trả 409.
@@ -91,12 +91,68 @@ Phòng ban chỉ hiện khi đối tác bật mã nhân viên và có ít nhất
     Không có ENV bắt buộc. Index tự tạo khi service kết nối Mongo. `rbac-v9` tự chạy khi admin khởi động. Chỉ chạy lại `POST /migration/rbac-admin-full` nếu vai trò admin trên môi trường đó đã bị bỏ tick quyền.
 
 14. Đối tác chưa dùng tính năng có bị ảnh hưởng không?
-    Không. Đối tác chưa có phòng ban đang hoạt động: `status-employee` trả `hasDepartmentCatalog = false`, app giữ như cũ; ô lọc phòng ban trên admin ẩn. Mã cũ chỉ có mã vẫn xác nhận như trước.
+    Đối tác chưa có phòng ban đang hoạt động: `status-employee` trả `hasDepartmentCatalog = false`, popup chỉ có ô mã, ô lọc phòng ban trên admin ẩn, luật không tự đổi mã không áp. Mã cũ chỉ có mã vẫn xác nhận như trước. Một ngoại lệ còn mở: đối tác bật mã nhân viên mà danh sách rỗng sẽ không xác nhận được nữa (§19.1, OQ-9 của PRD).
 
 ### 1.4 Còn chờ chốt
 
-- OQ-5 (AT): web `hdbank/` chưa có luồng mã nhân viên, nên HDBank chưa dùng được phần nhân viên tự xác nhận.
-- OQ-1 → OQ-7 của PRD (HDBank, AT) không chặn code.
+- OQ-8, OQ-9 của PRD: quyền còn thiếu của `ops_manager`; luật chặn khi danh sách mã rỗng.
+- OQ-1 → OQ-4, OQ-7 của PRD (HDBank, AT) không chặn code. OQ-5 đã đóng (giữ web riêng `hdbank/`), OQ-6 đã đóng.
+
+## 1A. Thay đổi theo PRD v1.7 (đang code)
+
+Chưa có trong `5c12331a4`. Theo use case + mockup 0.4, 10 chốt 24/12, review 25/12.
+
+### Dữ liệu
+
+| Collection | Thay đổi |
+|---|---|
+| `user-partners` | Thêm `departmentAsked bool`: người dùng đã chọn "Chưa rõ", không hỏi lại. Có phòng ban thì về `false`. Rời `employee` thì `$unset` |
+| `manage-codes` | Bỏ hẳn `phone` (model, parser, response, tìm kiếm, file mẫu). `fullName` không bắt buộc |
+
+### API cho người dùng
+
+| Method | Path | Nội dung |
+|---|---|---|
+| GET | `/partners/:id/departments` | Bắt đăng nhập. Phòng `active` `{code, name, parentName}`, `order` giảm rồi tên. Đối tác chưa bật mã nhân viên → `[]` |
+| GET | `/partners/:id/status-employee` | Thêm `departmentAsked`, `hasCodes` (đối tác có ≥ 1 bản ghi `manage-codes`) |
+| POST | `/users/confirm-is-staff` | Nhận `departmentCode`: `""` = không gửi, `"?"` = Chưa rõ, còn lại = mã phòng `active` của đối tác. Trả `data: {department:{code,name}, source: "registry"\|"user"\|"", overridden}` |
+| PUT | `/users/department` | `{partner, departmentCode}`. Chỉ khi là nhân viên và chưa có phòng. `"?"` → `departmentAsked = true`. Đã có phòng → "Cần đổi phòng ban, vui lòng liên hệ quản trị viên." |
+
+Luật của `confirm-is-staff`:
+
+- `hasCodes = false` ở đối tác bật mã nhân viên → từ chối.
+- Thứ tự kiểm mã: người khác đang dùng → `terminated` (luôn chặn, kể cả tắt kiểm mã) → không có trong danh sách khi bật kiểm mã.
+- Bản ghi danh sách có phòng → lấy theo danh sách; không có → lấy phòng người dùng chọn; `"?"` → `departmentAsked = true`. Lịch sử nguồn `confirm`, người dùng tự chọn thì ghi rõ.
+- `overridden = true` khi người dùng chọn khác phòng trong danh sách, để web hiện câu "Theo danh sách của …".
+- Luật không tự đổi mã chỉ áp cho đối tác có phòng ban đang hoạt động (`staff_code.go:145` đang áp cho mọi đối tác).
+
+### API admin
+
+| Việc | Nội dung |
+|---|---|
+| `POST /departments/hide-all {partner}` | Ẩn mọi phòng, tắt tính năng cho đối tác |
+| Trang Phòng ban | Bỏ ô và cột Thứ tự, Ngày tạo ở FE; backend giữ `order` |
+| Import danh mục | Phòng mã `PBxxxx` mà file có mã thật và tên khớp → đổi mã, cập nhật mã trên `user-partners`, `manage-codes`; tổng kết thêm số "Đổi mã". Phòng đã có mã thật khác → lỗi |
+| Đọc file nhân viên | Cột theo tên tiêu đề; chỉ Mã NV bắt buộc; cột SĐT bỏ qua; ô trống giữ giá trị cũ; phòng có ghi mà không có trong danh mục → dòng lỗi |
+| Khớp | Thêm `info_updated` "Cập nhật thông tin" (đã khớp tài khoản, chỉ đổi họ tên): cập nhật bản ghi, không đổi trạng thái, không thông báo. Counters thêm `infoUpdated` |
+| Rà soát | Đối tác không có phòng ban → xét toàn bộ danh sách. Có phòng ban → một phòng admin chọn, hoặc các phòng có trong file |
+| Đợt `preview` quá 24 giờ | Tự huỷ, trạng thái `expired` "Hết hạn" |
+| Hoàn tác | Chỉ đợt `completed*` mới nhất của đối tác, chưa ai trong đợt bị gỡ. Lịch sử trả `canRollback`, `rollbackBlockedReason` |
+| `GET /manage-codes` | Bỏ `phone`; thêm `removalScheduled` |
+| `PUT /user-partners/:id/department` | `{departmentCode, reason}`, `reason` bắt buộc; quyền `user_partner.edit_staff_status` |
+| `GET /user-partners/:id/department-histories` | `[{fromName, toName, source, reason, staffName, createdAt}]` |
+| Hộp sửa trạng thái | Đổi mã nhân viên thì FE điền sẵn phòng của mã mới, vẫn sửa được |
+| Bảng theo phòng ban | FE bỏ cột Tiền thưởng, backend giữ trường |
+
+### Quyền
+
+Thêm migration `rbac-v10`: cấp `department.view`, `department.edit`, `employee_registry.apply`, `employee_registry.rollback` cho `ops_manager`. Không sửa `rbac-v9` (DB dev đã ghi dấu). Sửa `SeedRoles`, golden và test đếm quyền theo.
+
+### Web
+
+- `frontend/`: popup mã + phòng ban, popup bổ sung khi gửi bài, dòng "Bài này tính cho", mục "Thông tin công tác" mới ở trang tài khoản. Câu chữ theo mockup, vi/en.
+- `hdbank/`: như `frontend/`. Khung popup và trang tài khoản đã lấy từ `fecredit/` (cùng Umi 3 + react-bootstrap). Không nâng Umi 4 trong việc này.
+- `fecredit/`, `creator-app/`: giữ popup chỉ có mã và mục phòng ban chỉ xem.
 
 ## 2. Thuật ngữ
 
@@ -104,7 +160,7 @@ Phòng ban chỉ hiện khi đối tác bật mã nhân viên và có ít nhất
 |---|---|
 | Phòng ban | Một bản ghi `departments` của một đối tác. Tương ứng cấp Cơ sở/Bộ phận của Gen Green |
 | Chưa phân phòng ban | Nhân viên (`employee`) không có `departmentCode` |
-| Danh sách nhân viên | Các bản ghi `manage-codes` loại nhân viên. Bản ghi có họ tên, SĐT, phòng ban hoặc `importId` là bản ghi "của HR"; bản ghi chỉ có mã là mã cũ |
+| Danh sách nhân viên | Các bản ghi `manage-codes` loại nhân viên. Bản ghi có họ tên, phòng ban hoặc `importId` là bản ghi "của HR"; bản ghi chỉ có mã là mã cũ |
 | Đợt import | Một lần tải file danh sách nhân viên của một đối tác: `employee-import-histories` |
 | Dòng thay đổi | Một dòng của đợt: `employee-import-changes`, mang hành động, giá trị cũ/mới, ảnh chụp trước khi áp dụng |
 | Bản chụp trên bài | `contents.staffSnapshot`: `statusStaff` và phòng ban của người đăng lúc nộp |
@@ -120,8 +176,9 @@ Mọi FR của PRD v1.4, trừ phần ở §3.2 và các chỗ lệch ở §15. 
 ### 3.2 Không có
 
 - Nhiều cấp phòng ban, cờ bật riêng, giá trị "other" ở backend.
-- Người dùng tự chọn hoặc tự sửa phòng ban; API công khai đọc danh mục.
-- Web `hdbank/` (OQ-5). 13 app ADV khác vốn không có luồng nhân viên.
+- Người dùng tự đổi phòng khi đã có phòng.
+- Ô chọn phòng ban trên `fecredit/`, `creator-app/`; các web ADV khác vốn không có luồng nhân viên.
+- Nâng Umi 4 + React 18 cho `hdbank/` (PRD riêng).
 - Xuất file kết quả xem trước, tính thưởng theo phòng ban, kiêm nhiệm.
 
 ### 3.3 Ràng buộc
@@ -139,7 +196,7 @@ Mọi FR của PRD v1.4, trừ phần ở §3.2 và các chỗ lệch ở §15. 
 | Danh sách nhân viên = mở rộng `manage-codes` | Một nơi duy nhất cho "mã hợp lệ"; luồng mã nhân viên và `requireStaffCodeValidation` không đổi | Collection `employee-registries` riêng: hai nơi nói về cùng một mã, phải đồng bộ |
 | Danh mục một cấp | Anh Vĩnh chốt 23/12: mỗi đối tác là một ADV | 3 cấp Thương hiệu → Công ty → Cơ sở của Gen Green |
 | `parentName` (đơn vị chủ quản) chỉ là chữ | HDBank cần hiện "Chi nhánh An Giang" cạnh phòng giao dịch, không cần lọc theo nó | Thêm cấp thứ hai: quay lại mô hình nhiều cấp |
-| Khớp theo mã, bỏ điều kiện SĐT | Ambassador không thu SĐT ở popup mã nhân viên; nhiều nhân viên chưa xác thực SĐT | Khớp mã + SĐT như Gen Green: từ chối nhầm người đúng mã |
+| Khớp theo mã, không có SĐT | Ambassador không thu SĐT ở popup mã nhân viên; nhiều nhân viên chưa xác thực SĐT | Khớp mã + SĐT như Gen Green: từ chối nhầm người đúng mã |
 | Bản chụp `staffSnapshot` trên bài lúc nộp | Báo cáo kỳ trước không đổi khi chuyển phòng; tính thưởng theo phòng ban sau này cần dữ liệu từ đầu | Tính theo phòng hiện tại: số cũ đổi mỗi lần chuyển phòng. Dựng lại từ lịch sử: phức tạp, sai khi lịch sử thiếu |
 | Không backfill bản chụp cho bài cũ | Không biết phòng ban lúc nộp của bài cũ | Backfill theo phòng hiện tại: ghi dữ liệu sai |
 | Mã tự sinh = số `PB` lớn nhất từng dùng (cả trên bài) + 1 | Không cấp lại mã còn trên bài cũ (§1.3 câu 4) | Lấp chỗ trống nhỏ nhất: gộp nhầm thống kê |
@@ -317,6 +374,8 @@ Năm đường gọi:
 
 ### 7.2 Người dùng xác nhận nhân viên
 
+Code hiện tại; v1.7 đổi theo §1A.
+
 `POST /users/confirm-is-staff` (`staff_code.go`):
 
 - Body không còn trường phòng ban; gửi kèm cũng bị bỏ.
@@ -374,6 +433,8 @@ Code: `backend/pkg/admin/service/employee_import*.go`. Route dưới `/manage-co
 - Ghi dòng thay đổi theo lô 500, cập nhật `processedRows` sau mỗi lô.
 
 ### 8.2 Đọc file
+
+Code hiện tại; v1.7 đổi sang đọc theo tên tiêu đề, bỏ SĐT, chỉ Mã NV bắt buộc (§1A).
 
 `employee_import_parser.go`, chép parser Gen Green:
 
@@ -676,9 +737,10 @@ Khi `develop` gộp nhánh này: thứ tự trong `rbacMigrations` phải là `.
 
 ### 14.4 App người dùng
 
-- `fecredit/`, `creator-app/` trang tài khoản: mục "Thông tin công tác", ô Phòng ban chỉ xem (`department.name`, trống thì "Chưa phân phòng ban"). Chỉ hiện khi `hasDepartmentCatalog`.
-- Popup `ModalStaffCode` ở `frontend/`, `fecredit/`, `creator-app/` giữ nguyên.
-- `frontend/` không có mục nhân viên ở trang tài khoản nên không đổi.
+- `fecredit/`, `creator-app/`, `hdbank/` trang tài khoản: mục "Thông tin công tác", ô Phòng ban chỉ xem (`department.name`, trống thì "Chưa phân phòng ban"). Chỉ hiện khi `hasDepartmentCatalog`.
+- `hdbank/` có popup mã nhân viên và chặn nộp bài chiến dịch chỉ dành cho nhân viên như `fecredit/` (`401ccb188`), đa ngôn ngữ vi/en.
+- Popup `ModalStaffCode` ở `frontend/`, `fecredit/`, `creator-app/`, `hdbank/` chỉ nhập mã.
+- Phần đổi theo v1.7: §1A.
 
 ## 15. Chỗ code khác PRD v1.4 (đã xử lý)
 
@@ -706,7 +768,7 @@ PRD v1.5 đã sửa theo các mục "Sửa PRD"/"Ghi rõ"/"Giữ" dưới đây;
 | Phạm vi đối tác | `isAllowStaffPartner`, partner rỗng bị từ chối |
 | Upload | `.xlsx` ≤ 10MB (nhân viên), `.xlsx`/`.csv` ≤ 5MB (danh mục). Kiểm trước khi đọc; trần giải nén 200MB / XML 64MB chống zip bomb |
 | File gốc | Bucket private, tên `<importId>.xlsx`, không dùng tên người dùng đặt |
-| Dữ liệu cá nhân | SĐT trong danh sách và bản xem trước che còn 4 số cuối nếu thiếu `user.view_contact`. Có test quét PII trong response |
+| Dữ liệu cá nhân | Code hiện tại che SĐT còn 4 số cuối nếu thiếu `user.view_contact`; v1.7 bỏ hẳn SĐT khỏi danh sách. Có test quét PII trong response |
 | Tìm kiếm | Escape regex (`regexp.QuoteMeta`) |
 | Lỗi trả client | Câu chung theo locale; lý do chi tiết ở log và trường `error` không trả ra |
 | Audit | `department.import`, mỗi dòng áp dụng, huỷ/áp dụng/hoàn tác đợt, tự gỡ nhân viên |
@@ -715,7 +777,7 @@ PRD v1.5 đã sửa theo các mục "Sửa PRD"/"Ghi rõ"/"Giữ" dưới đây;
 
 1. Không có ENV bắt buộc. Muốn thử cron trên dev: `STAFF_REMOVAL_GRACE_PERIOD=2m`, có thể đặt `STAFF_REMOVAL_CRON=0 */1 * * * *`.
 2. Index tự tạo khi service kết nối Mongo. 4 collection mới tạo khi có dữ liệu đầu tiên.
-3. `rbac-v9` tự chạy khi admin khởi động. Sau deploy kiểm vai trò admin có 4 quyền mới.
+3. `rbac-v9` (và `rbac-v10` khi code xong) tự chạy khi admin khởi động. Sau deploy kiểm vai trò admin, `ops_manager` có 4 quyền mới.
 4. Vai trò admin trên môi trường đã bị bỏ tick quyền: chạy `POST /migration/rbac-admin-full` (dryRun trước, rồi gửi `confirmEmails`).
 5. Không có migration dữ liệu. Bài cũ không có bản chụp; mã cũ giữ nguyên.
 6. Vận hành HDBank: tạo danh mục bằng import file 442 đơn vị trước, rồi mới import danh sách nhân viên (cột Phòng ban phải khớp danh mục).
@@ -751,6 +813,8 @@ Chưa chạy trong lần này: toàn bộ `go test ./...` (cả test ngoài tín
 
 | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|
+| Đối tác bật mã nhân viên mà chưa có mã nào sẽ không xác nhận được (v1.7), kể cả đối tác đang tắt kiểm mã và không dùng phòng ban | Cao | Rà trước khi deploy; chờ chốt OQ-9 |
+| `ops_manager` có quyền Apply/Hoàn tác nhưng không có `code.view`, `code.import`, `user_partner.edit_staff_status` (`permission_roles.go:60-76`) | Trung bình | Chờ chốt OQ-8 |
 | Ops bật rà soát với file chỉ có một phần nhân sự | Cao | Rà soát mặc định tắt; phạm vi theo phòng trong file; checkbox xác nhận; chờ 7 ngày; Hoàn tác |
 | Apply chạy đồng bộ trong request. Đợt vài nghìn dòng có thể quá thời gian chờ của proxy | Trung bình | Server chạy tiếp (`WithoutCancel`), FE tải lại trang là thấy kết quả. Nếu thành vấn đề thì chuyển Apply sang chạy nền như bước xem trước |
 | Tiến trình chết giữa lúc Apply: đợt treo `processing`, sau 30 phút thành `failed`. Đợt `failed` không Hoàn tác được dù đã ghi một phần | Thấp | Các dòng đã ghi có `before`. Chưa có nút; nếu xảy ra cần script hoàn tác theo `before` |
@@ -762,7 +826,8 @@ Chưa chạy trong lần này: toàn bộ `go test ./...` (cả test ngoài tín
 
 ### 19.2 Việc chưa làm
 
-- Web `hdbank/` chưa có luồng mã nhân viên (OQ-5). HDBank hiện chỉ có nhân viên qua import + Admin sửa tay.
+- Toàn bộ §1A.
+- `hdbank/` mới có popup chỉ nhập mã và mục phòng ban chỉ xem (`401ccb188`), đa ngôn ngữ vi/en (`4bea64863` → `5c12331a4`). HDBank phải có popup trước khi bật.
 - `creator-app/` chưa build local sau thay đổi; cần kiểm trên dev.
 - Chưa có API, màn xem `department-histories`.
 - Chưa có xuất file kết quả xem trước (ngoài phạm vi PRD).
