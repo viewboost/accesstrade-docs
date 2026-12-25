@@ -4,7 +4,7 @@
 | --- | --- |
 | Dự án | Ambassador – admin |
 | Ngày | 25/12/2026 |
-| Phiên bản | 1.1 |
+| Phiên bản | 1.2 |
 | Trạng thái | Nháp |
 | Đi kèm | [Yêu cầu](yeu-cau-2026-12-25.md), [Tech-spec](tech-spec-theo-doi-crawl-2026-12-25.md) |
 
@@ -25,7 +25,9 @@ Mỗi use case một dòng. Tiêu chí nghiệm thu viết theo cái vận hành
 | UC-19 | Hệ thống ghi kết quả về muộn vào đúng ngày gửi | Lượt 23:30 có kết quả sau 0h thì kết quả ghi vào dòng của ngày gửi, không vào dòng ngày hôm sau | DRAFT |
 | UC-09 | Hệ thống đánh dấu video quá 2 giờ chưa có kết quả | Mỗi giờ, sau khi xử lý kết quả crawl, video "đang crawl" quá 2 giờ chuyển "lỗi" / `timeout`, tăng số lần quá hạn. Kết quả về muộn sau đó vẫn được ghi và trừ lại số lần quá hạn | DRAFT |
 | UC-20 | Hệ thống chuyển video sang nhóm tài khoản liên kết khi không lấy được token lúc crawl | Job TikTok đã liên kết không lấy được access token của một tài khoản thì mọi video của tài khoản đó trong ngày chuyển `USER_SOCIAL` / `token_unavailable` | DRAFT |
-| UC-10 | Hệ thống ghi lần cập nhật view tự động và thủ công gần nhất | Crawl có view thì cập nhật lần tự động. Cập nhật thông số, Cộng trừ thủ công, Bù view, Crawl lại ghi được view thì cập nhật lần thủ công, tăng số lần thủ công, dòng hôm nay thành "thành công". Thao tác tay không ghi được view thì không đổi gì | DRAFT |
+| UC-10 | Hệ thống ghi lần cập nhật view tự động và thủ công gần nhất | Crawl có view thì cập nhật lần tự động. Cập nhật thông số, Cộng trừ thủ công, Bù view, Crawl lại ghi được view thì cập nhật lần thủ công, tăng số lần thủ công, dòng hôm nay thành "thành công nhờ nhập tay" (`MANUAL_SUCCESS`); dòng đã thành công nhờ crawl thì giữ nguyên. Thao tác tay không ghi được view thì không đổi gì | DRAFT |
+| UC-25 | Hệ thống đánh dấu dòng cần xử lý | Dòng nhóm nhập thủ công chưa có số, hoặc lỗi, hoặc bị bỏ qua thì là cần xử lý. Nhập tay hoặc crawl lại được thì hết cần xử lý ngay. Dòng đang chờ crawl, đang crawl, đang gửi lại không phải cần xử lý | DRAFT |
+| UC-26 | Hệ thống bỏ cờ cần xử lý hằng ngày | Mỗi ngày sau 00:05, dòng thuộc event đã kết thúc quá 3 ngày, hoặc của bài đã bị huỷ, không còn cần xử lý | DRAFT |
 
 ## Màn hình
 
@@ -33,9 +35,10 @@ Bộ lọc chung: đối tác, event, khoảng ngày (mặc định 7 ngày gầ
 
 | ID | Use case | Tiêu chí nghiệm thu (gồm trường hợp lỗi) | Trạng thái |
 | --- | --- | --- | --- |
-| UC-01 | Vận hành xem sức khoẻ: thẻ số và biểu đồ theo ngày | Có thẻ tổng số bài đăng và mỗi trạng thái một thẻ; tổng các thẻ trạng thái bằng thẻ tổng. Biểu đồ theo ngày: mỗi trạng thái một đường một màu, thêm đường tổng màu riêng. Bài chỉ được đếm ở ngày có dòng theo dõi: event kết thúc thì từ hôm sau không còn. Đổi bộ lọc thì thẻ và biểu đồ đổi theo | DRAFT |
+| UC-01 | Vận hành xem sức khoẻ: thẻ số và biểu đồ theo ngày | Có thẻ tổng số bài đăng và mỗi trạng thái một thẻ (gồm thành công, thành công nhờ nhập tay, lỗi, bỏ qua, chưa có số, đang crawl, đang gửi lại); tổng các thẻ trạng thái bằng thẻ tổng. Biểu đồ theo ngày: mỗi trạng thái một đường một màu, thêm đường tổng màu riêng. Bài chỉ được đếm ở ngày có dòng theo dõi: event kết thúc thì từ hôm sau không còn. Đổi bộ lọc thì thẻ và biểu đồ đổi theo | DRAFT |
 | UC-22 | Vận hành xem thống kê lỗi và bỏ qua theo lý do | Hai bảng: lỗi và bỏ qua, mỗi lý do một dòng kèm số lượng, nhiều nhất lên trước. Bấm một lý do thì sang màn Lượt đã lọc sẵn trạng thái và lý do đó | DRAFT |
 | UC-23 | Vận hành xem danh sách lượt theo dõi, mới nhất trước | Mỗi dòng là một bài trong một ngày: ngày, bài, creator, đối tác, event, nền tảng, nhóm, trạng thái, lý do kèm câu lỗi gốc, view, số lần gửi / thành công / lỗi / quá hạn / thủ công, lần cập nhật tự động và thủ công gần nhất. Ngày mới nhất lên trước. Lọc theo đối tác, event, trạng thái, lý do, khoảng ngày. Mở một dòng thấy từng lượt chạy trong ngày. Khoảng quá 90 ngày thì báo lỗi | DRAFT |
+| UC-24 | Vận hành xem danh sách bài cần xử lý | Mỗi bài một dòng, chỉ gồm bài còn ít nhất một dòng theo dõi cần xử lý. Mỗi dòng: bài, creator, đối tác, event, nền tảng, nhóm / trạng thái / lý do ngày gần nhất, số ngày cần xử lý, tổng số lần gửi / thành công / lỗi / quá hạn / nhập tay, lần có số tự động và thủ công gần nhất. Lâu chưa có số nhất lên trước, chưa từng có số đứng đầu. Lọc đối tác, event, nền tảng, nhóm. Bấm một bài sang màn Lượt lọc theo bài đó. Bài hết cần xử lý thì không còn trong danh sách | DRAFT |
 
 ## Để sau
 
@@ -45,8 +48,7 @@ Bộ lọc chung: đối tác, event, khoảng ngày (mặc định 7 ngày gầ
 | UC-12 | Vận hành giao video cho người xử lý |
 | UC-13 | Vận hành bấm crawl lại ngay từ màn Theo dõi video |
 | UC-21 | Báo creator liên kết lại tài khoản tự động (nhóm `USER_SOCIAL` sẽ sửa lại sau) |
-| UC-24 | Màn Content: đánh giá một bài đang ở mức nào (founder đang cân nhắc) |
-| UC-04, UC-05, UC-07 | Danh sách video, lọc video cần xử lý, tag tay: xem lại khi thiết kế màn Content |
+| UC-07 | Vận hành gắn, gỡ tag tay cho bài |
 
 ## Thay đổi so với danh sách đã duyệt
 
@@ -54,9 +56,10 @@ Bộ lọc chung: đối tác, event, khoảng ngày (mặc định 7 ngày gầ
 | --- | --- |
 | UC-01 | Thành thẻ số theo trạng thái và biểu đồ theo ngày (gộp UC-14) |
 | UC-02, UC-03 | Thay bằng UC-23 (màn Lượt, đọc dòng theo dõi). Không còn danh sách request và chi tiết request, response |
-| UC-04, UC-05, UC-07 | Chuyển sang chờ màn Content |
+| UC-04, UC-05 | Thay bằng UC-24 (màn Content) |
+| UC-07 | Để sau |
 | UC-06 | Bỏ. Tag tự động được thay bằng nhóm và lý do ghi trên dòng theo dõi |
 | UC-08 | Bỏ. Không còn màn nào dùng bản ghi theo request |
 | UC-14 | Gộp vào UC-01 |
-| UC-15 – UC-20, UC-22, UC-23 | Mới |
-| UC-21, UC-24 | Mới, để sau |
+| UC-15 – UC-20, UC-22 – UC-26 | Mới |
+| UC-21 | Mới, để sau |
