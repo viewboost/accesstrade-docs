@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.7 — theo use case + mockup 0.4, chốt 24/12, review 25/12
+**Version:** 1.8 — FR-014 còn một nút import (QC 26/12); 1.7 theo use case + mockup 0.4, chốt 24/12, review 25/12
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -588,7 +588,7 @@ Thêm: `missing_from_file` (Nghi ngờ nghỉ, chỉ khi bật rà soát), `inva
 - Bộ lọc: phòng ban **đọc từ danh mục đối tác** (sửa lỗi #5), trạng thái, đã khớp/chưa khớp, tìm theo mã/tên.
 - Nút "Import danh sách nhân viên" (FR-009) và "Lịch sử import".
 - Trang **Lịch sử import**: danh sách đợt (thời gian, người upload, tên file, số đếm, trạng thái), lọc trạng thái + khoảng ngày, bấm vào xem trang xem trước, nút Hoàn tác (chỉ đợt mới nhất, đợt khác hiện lý do).
-- Import 1 cột mã và thêm tay mã như hiện nay vẫn giữ.
+- Chỉ còn **một** nút nhập: "Import danh sách nhân viên". Nút này nhận cả file chỉ có cột Mã NV (có xem trước và hoàn tác), nên nút cũ "Nhập từ Excel" (import 1 cột mã) **bỏ** để vận hành không bấm nhầm. Thêm tay một mã vẫn giữ.
 
 **Acceptance Criteria:**
 - [ ] Mã cũ hiện trống ở Họ tên/Phòng ban, Trạng thái "Đang làm việc"
@@ -973,4 +973,5 @@ Nhánh `feat/staff-workplace-department` (cắt từ `release`), PR AT-Core/amba
 | 1.4 | 2026-12-24 | Theo comment chị Huyền 23/12: import danh mục phòng ban từ Excel/CSV (FR-002), mã trống tự sinh, thêm `parentName` (đơn vị chủ quản, chỉ tham khảo), tên phòng ban duy nhất trong đối tác, không xoá phòng ban vắng trong file; cập nhật OQ-1 |
 | 1.5 | 2026-12-24 | Đồng bộ với code và tech spec: mã tự sinh lấy số lớn nhất + 1; dấu migration `rbac-v9`; xem import dùng `code.view`; bỏ thông báo "Xác minh thất bại" (4 loại); số ngày chờ gỡ theo env; thêm `INVALID_EMPLOYEE_CODE`; `no_match` luôn 0; import danh mục ghi không transaction; AC chặn gán phòng ban đã ẩn |
 | 1.6 | 2026-12-24 | HDBank giữ web riêng `hdbank/` (đóng OQ-5): thêm luồng mã nhân viên + mục phòng ban chỉ xem như fecredit; nâng `hdbank/` lên Umi 4 + React 18, vá CVE |
+| 1.8 | 2026-12-26 | FR-014: bỏ nút "Nhập từ Excel" (import 1 cột mã), chỉ giữ "Import danh sách nhân viên" vì nút mới đã nhận file chỉ có cột Mã NV, có xem trước và hoàn tác (QC chị Huyền 26/12). Bảng hiện trạng mục 112 giữ nguyên vì mô tả code trước khi làm |
 | 1.7 | 2026-12-25 | Theo use case + mockup 0.4: nhân viên chọn phòng ban (FR-003, 005, 006); 10 chốt 24/12; review 25/12: luồng chính, các frontend khác (FR-020, 021), `ops_manager` qua `rbac-v10`, tách nâng Umi 4 |
