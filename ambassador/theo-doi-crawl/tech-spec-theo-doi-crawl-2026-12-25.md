@@ -4,7 +4,7 @@
 | --- | --- |
 | Dự án | Ambassador – backend public, backend admin, admin web |
 | Ngày | 25/12/2026 |
-| Phiên bản | 1.2 |
+| Phiên bản | 1.4 |
 | Trạng thái | Nháp |
 | Code đối chiếu | `AT-Core/ambassador`, nhánh `release` @`bff5c8aea` |
 | Đi kèm | [Yêu cầu](yeu-cau-2026-12-25.md), [Use case](usecase-theo-doi-crawl-2026-12-25.md), [Thực trạng code](thuc-trang-code-2026-12-25.md) |
@@ -170,31 +170,16 @@ Khoá duy nhất `{content, date}`. `date` = đầu ngày giờ HCM (`util.TimeS
 | `needAction` | bool | Dòng cần vận hành xử lý, mục 6.4 |
 | `reason` | enum | Lý do bỏ qua hoặc lỗi, mục 6.3 |
 | `errorMessage` | string | Câu lỗi gốc gần nhất |
-| `runs` | array | Từng lượt lấy số trong ngày, mục 4.2 |
 | `sentCount`, `successCount`, `failCount`, `timeoutCount`, `manualCount` | int | Bộ đếm trong ngày |
-| `lastSentAt`, `lastRequestId` | | Lượt gửi gần nhất |
+| `lastSentAt` | time | Lần gửi crawl gần nhất (dùng để quét quá hạn) |
 | `view` | int | View sau lần lấy số gần nhất |
 | `lastAutoUpdatedAt` | time | Lần crawl có view gần nhất, **mang sang từ dòng hôm trước** |
 | `lastManualUpdatedAt` | time | Lần cập nhật tay gần nhất, mang sang từ dòng hôm trước |
 | `createdAt`, `updatedAt` | time | |
 
-- Index: `{content, date}` duy nhất; `{date, partner, event, state}`; `{state, reason, date}` (thống kê lý do); `{state, lastSentAt}` (quét quá hạn); `{needAction, partner, event, content}` (Màn 3); `{runs.requestId}` (khớp kết quả).
+- Index: `{content, date}` duy nhất; `{date, partner, event, state}`; `{state, reason, date}` (thống kê lý do); `{state, lastSentAt}` (quét quá hạn); `{needAction, partner, event, content}` (Màn 3).
 - Giữ 90 ngày (TTL theo `date`).
 - `lastAutoUpdatedAt`, `lastManualUpdatedAt` mang sang ngày sau nên không cần bảng riêng theo video.
-
-### 4.2 `runs`: từng lượt trong ngày
-
-Mỗi lượt một phần tử, tối đa vài phần tử mỗi ngày (2 lượt job, cộng nộp bài, crawl lại, nhập tay).
-
-| Field | Ý nghĩa |
-| --- | --- |
-| `kind` | Lượt job: `JOB_CrawlDataContentTiktok_1130`, `JOB_CrawlDataContentTiktok_2330`… (tên job + giờ chạy theo lịch). Khác: `SUBMIT`, `ADMIN_RECRAWL`, `MANUAL_INPUT` |
-| `requestId` | `res.Data.RequestID` của Content Catcher (lượt job); gửi lại thì thay bằng id mới |
-| `sentAt`, `resolvedAt` | |
-| `state` | `CRAWLING`, `RETRYING`, `SUCCESS`, `FAILED` |
-| `reason`, `view` | |
-
-Job chạy bằng tay (`/api/public/schedules/*`, chỉ mở ở develop, staging) ghi `kind` có hậu tố `_MANUAL_RUN`.
 
 ## 5. Phân loại đầu ngày
 
@@ -239,7 +224,7 @@ func Classify(content, ctx) (group, state, reason):
 
 ### 6.1 Luật
 
-- Trong ngày chỉ cần **một lượt thành công là `SUCCESS`**. Khi đã `SUCCESS`, các lượt sau chỉ cộng bộ đếm và thêm `runs`, không đổi `state`, `reason`.
+- Trong ngày chỉ cần **một lượt thành công là `SUCCESS`**. Khi đã `SUCCESS`, các lượt sau chỉ cộng bộ đếm, không đổi `state`, `reason`.
 - Lượt crawl lúc nộp bài có số thật tính là một lượt thành công.
 - Nhập tay, Crawl lại ghi được view thì dòng thành `MANUAL_SUCCESS`, trừ khi đã `SUCCESS` (giữ `SUCCESS`). Áp cả cho dòng `IGNORED`, `FAILED`.
 - Dòng `MANUAL_SUCCESS` mà sau đó có lượt crawl có view thì thành `SUCCESS`.
@@ -298,6 +283,7 @@ needAction = (group == MANUAL and state not in [SUCCESS, MANUAL_SUCCESS])
 | `SUCCESS` | `false` |
 
 - Tính lại ở mọi điểm ghi làm đổi `state` (cùng hàm trong package ghi theo dõi).
+- **Đóng cờ khi bài có số:** dòng hôm nay thành `SUCCESS` hoặc `MANUAL_SUCCESS` (crawl có view, nhập tay, Crawl lại) thì mọi dòng ngày trước của bài đó đang `needAction = true` được đặt `needAction = false`, một lệnh cập nhật hàng loạt theo `content`. `state`, `reason` của các ngày trước giữ nguyên để lịch sử vẫn đúng.
 - **Đóng cờ hằng ngày** (bước cuối của job 00:05): dòng `needAction = true` thuộc event có `endAt` cũ hơn 3 ngày, hoặc bài đã `rejected`, đặt `needAction = false`.
 - Dòng `WAIT_CRAWL` ở `NONE` cả ngày (job không chạy) ra `false`; hiếm, chỉ khi job lỗi hoặc bị dừng.
 
@@ -306,15 +292,15 @@ needAction = (group == MANUAL and state not in [SUCCESS, MANUAL_SUCCESS])
 | Điểm trong code | Ghi gì |
 | --- | --- |
 | Job mới 00:05 | Upsert dòng hôm nay cho tập video mục 5; mang sang `lastAutoUpdatedAt`, `lastManualUpdatedAt` từ dòng gần nhất; tính `needAction`. Sau đó đóng cờ dòng cũ (mục 6.4) |
-| `content.go:436` (sau `InsertOne`, nộp bài vào event) | Upsert dòng hôm nay; lượt crawl có số thật thì `SUCCESS`, `runs` kind `SUBMIT` |
-| 6 job crawl, sau `GetDataV2` | Mỗi bài: `sentCount++`, `lastSentAt`, `lastRequestId`, thêm `runs`; `CRAWLING` hoặc `RETRYING`, `FAILED` / `send_failed` |
+| `content.go:436` (sau `InsertOne`, nộp bài vào event) | Upsert dòng hôm nay; lượt crawl có số thật thì `SUCCESS`, `successCount = 1` |
+| 6 job crawl, sau `GetDataV2` | Mỗi bài: `sentCount++`, `lastSentAt`, `metricsType`; `CRAWLING` hoặc `RETRYING`, `FAILED` / `send_failed` |
 | Job TikTok đã liên kết, nhánh không lấy được token | Dòng các bài của tài khoản đó: `USER_SOCIAL`, `IGNORED`, `token_unavailable`. Câu gom phải trả thêm id bài |
 | `RetryFailedCrawlRequests` (`schedule_crawl_retry.go:38`) | Gửi lại được: `CRAWLING`; hết lượt: `send_failed`; hết hạn: `retry_expired`. |
-| `ProcessContentCallback`, từng nhánh kết quả | Tìm dòng theo `runs.requestId` + `content`; `SUCCESS` hoặc `FAILED` + `reason` |
+| `ProcessContentCallback`, từng nhánh kết quả | Tìm dòng theo `content` + ngày gửi (ngày tạo `contents-callback`); `successCount++` hoặc `failCount++`; `SUCCESS` hoặc `FAILED` + `reason`; `SUCCESS` thì đóng cờ các dòng ngày trước (mục 6.4) |
 | `ProcessContentCallback`, sau khi xử lý callback | Dòng `CRAWLING` có `lastSentAt` quá 2 giờ: `FAILED` / `timeout`, `timeoutCount++` |
-| Admin: Cập nhật thông số, Cộng trừ thủ công, Bù view, Crawl lại | Ghi được view thì upsert dòng hôm nay: `manualCount++`, `lastManualUpdatedAt`, `MANUAL_SUCCESS` (giữ `SUCCESS` nếu đã có), `runs` kind `MANUAL_INPUT` hoặc `ADMIN_RECRAWL` |
+| Admin: Cập nhật thông số, Cộng trừ thủ công, Bù view, Crawl lại | Ghi được view thì upsert dòng hôm nay: `manualCount++`, `lastManualUpdatedAt`, `MANUAL_SUCCESS` (giữ `SUCCESS` nếu đã có); đóng cờ các dòng ngày trước (mục 6.4) |
 
-- Callback hiện khớp bài theo link. Dòng theo dõi tìm theo `requestId` + `content`, để một link thuộc nhiều bài không ghi nhầm dòng. Ngày của dòng là ngày gửi, nên lượt 23:30 có kết quả sau 0h vẫn vào dòng hôm trước.
+- Dòng theo dõi tìm theo `content` + ngày gửi (ngày tạo bản ghi `contents-callback` của lượt đó), nên lượt 23:30 có kết quả sau 0h vẫn vào dòng hôm trước. Mỗi callback chỉ được `ProcessContentCallback` xử lý một lần (chuyển khỏi `waiting`), nên bộ đếm không bị cộng đôi.
 - Mỗi lô 10 bài ghi một lần (bulk). Lỗi ghi chỉ log.
 
 ## 8. Sequence
@@ -380,7 +366,7 @@ sequenceDiagram
     loop Mỗi lô 10 bài
         Job->>CC: Gửi request (như hiện nay)
         alt Gửi được
-            Job->>DB: sentCount++, lastSentAt, lastRequestId, thêm runs (kind = tên job + giờ chạy), state = CRAWLING nếu chưa SUCCESS
+            Job->>DB: sentCount++, lastSentAt, metricsType, state = CRAWLING nếu chưa SUCCESS
         else Lỗi mạng, 429, 5xx
             Job->>DB: sentCount++, lastSentAt, state = RETRYING nếu chưa SUCCESS
         else Lỗi không gửi lại được
@@ -390,7 +376,7 @@ sequenceDiagram
 
     Retry->>CC: Gửi lại request đang chờ (như hiện nay)
     alt Gửi lại được
-        Retry->>DB: lastRequestId mới, state = CRAWLING nếu chưa SUCCESS
+        Retry->>DB: lastSentAt, state = CRAWLING nếu chưa SUCCESS
     else Hết 3 lượt
         Retry->>DB: failCount++, reason = send_failed, state = FAILED nếu chưa SUCCESS
     else Chương trình đã hết hạn
@@ -411,9 +397,10 @@ sequenceDiagram
     CC->>CB: Kết quả từng link
     CB->>DB: contents-callback (như hiện nay)
     Proc->>DB: Đọc callback, khớp bài, ghi view, flow, thưởng (như hiện nay)
-    Proc->>DB: Tìm dòng daily theo requestId + contentId (ngày = ngày gửi)
+    Proc->>DB: Tìm dòng daily theo contentId + ngày gửi
     alt Có số view
         Proc->>DB: successCount++, lastSuccessAt, view, state = SUCCESS
+        Proc->>DB: Các dòng ngày trước của bài có needAction = true: needAction = false
     else Báo lỗi (token, không tìm thấy, view 0 hoặc rỗng, lỗi nhà cung cấp)
         Proc->>DB: failCount++, reason, câu lỗi gốc, state = FAILED nếu chưa SUCCESS
     end
@@ -453,7 +440,8 @@ sequenceDiagram
         Admin->>Admin: Crawl đồng bộ, ghi view nếu có số (như hiện nay)
     end
     opt Đã ghi được view vào bài
-        Admin->>DB: Upsert dòng daily hôm nay: runs (MANUAL_INPUT hoặc ADMIN_RECRAWL), manualCount++, lastManualAt, view, state = MANUAL_SUCCESS nếu chưa SUCCESS
+        Admin->>DB: Upsert dòng daily hôm nay: manualCount++, lastManualAt, view, state = MANUAL_SUCCESS nếu chưa SUCCESS
+        Admin->>DB: Các dòng ngày trước của bài có needAction = true: needAction = false (giữ state)
     end
 ```
 
@@ -470,7 +458,7 @@ sequenceDiagram
     Daily->>DB: Dòng needAction = true thuộc các event đó: needAction = false
     Daily->>DB: Dòng needAction = true có content đang rejected
     Daily->>DB: Các dòng đó: needAction = false
-    Note over Daily,DB: Mọi điểm ghi khác tính lại needAction mỗi khi state đổi
+    Note over Daily,DB: Mọi điểm ghi khác tính lại needAction mỗi khi state đổi, bài có số thì đóng cờ các ngày trước (luồng 4, 6)
 ```
 
 ### Luồng 8: Màn Content
@@ -539,7 +527,6 @@ reasons: match state in [FAILED, IGNORED] -> group by state, reason -> count, so
 - Danh sách dòng `content-metrics-daily`, **mới nhất trước** (`date` giảm dần, rồi `updatedAt` giảm dần), phân trang.
 - Lọc: đối tác, event, `state`, khoảng ngày. Lọc thêm `reason` (để đi từ Màn 1 sang).
 - Mỗi dòng: ngày, bài (link, tiêu đề), creator, đối tác, event, nền tảng, `group`, `state`, `reason` kèm câu lỗi gốc, view, số lần gửi / thành công / lỗi / quá hạn / thủ công trong ngày, lần cập nhật tự động gần nhất, lần thủ công gần nhất.
-- Mở một dòng: các lượt trong ngày (`runs`): giờ chạy, job, `state`, `reason`, view.
 
 ### 9.3 Màn 3: Content
 
@@ -571,14 +558,14 @@ sort    lastSuccessAt asc, nil first
 | API | Đầu vào | Đầu ra |
 | --- | --- | --- |
 | `GET /health` | `partner`, `event`, `fromDate`, `toDate` | `cards` (tổng, từng `state`), `chart` (mỗi ngày: số theo `state` và tổng), `reasons` (lỗi, bỏ qua) |
-| `GET /runs` | `partner`, `event`, `state`, `reason`, `content`, `fromDate`, `toDate`, `page`, `limit` | Danh sách dòng mới nhất trước, kèm `runs` |
+| `GET /runs` | `partner`, `event`, `state`, `reason`, `content`, `fromDate`, `toDate`, `page`, `limit` | Danh sách dòng mới nhất trước |
 | `GET /contents` | `partner`, `event`, `source`, `group`, `page`, `limit` | Danh sách bài cần xử lý, mục 9.3 |
 
 Lỗi: 400 khi khoảng quá 90 ngày hoặc `fromDate > toDate`; 403 thiếu quyền hoặc đối tác ngoài phạm vi.
 
 ## 10. Dung lượng, rủi ro
 
-- `content-metrics-daily`: số bài của event đang chạy mỗi ngày × 90. Ví dụ 20.000 bài: 1,8 triệu dòng, khoảng 1 KB mỗi dòng kể cả `runs` → khoảng 2 GB kể cả index. **Cần đếm số bài thuộc event đang chạy trên production.**
+- `content-metrics-daily`: số bài của event đang chạy mỗi ngày × 90. Ví dụ 20.000 bài: 1,8 triệu dòng, khoảng 0,5 KB mỗi dòng → khoảng 1 GB kể cả index. **Cần đếm số bài thuộc event đang chạy trên production.**
 - Màn 1, 7 ngày × 20.000 dòng: ba câu gom có index `{date, partner, event, state}`, dự kiến dưới 1 giây; chậm thì thêm bảng tổng hợp theo ngày.
 
 | Rủi ro | Cách giảm |
@@ -586,7 +573,7 @@ Lỗi: 400 khi khoảng quá 90 ngày hoặc `fromDate > toDate`; 403 thiếu qu
 | Ghi theo dõi làm chậm job crawl | Ghi theo lô; lỗi ghi chỉ log; đo thời gian job trên bản sao dữ liệu |
 | Job 00:05 đọc nhiều bài | Chỉ lấy trường cần, đi theo `_id`, upsert theo lô 1.000 |
 | Đổi câu gom của job TikTok đã liên kết để có id bài | Chỉ thêm trường trả về, giữ `$addToSet` link để không đổi danh sách gửi; có test |
-| Kết quả về khớp sai dòng khi một link thuộc nhiều bài | Khớp bằng `requestId` + `content` |
+| Kết quả về khớp sai dòng khi một link thuộc nhiều bài | Khớp bằng `content` (bài đã tìm được từ callback) + ngày gửi |
 
 ## 11. Tương thích ngược, migration, quay lại
 
@@ -609,12 +596,12 @@ Founder đã chốt (25/12):
 | Nhóm nhập tay gồm cả bài `waiting_approved` |
 | Một lượt thành công trong ngày là thành công |
 | Lượt crawl lúc nộp bài tính thành công |
-| Phân biệt từng lượt chạy theo tên job và giờ chạy |
 | Quét quá hạn chạy trong `ProcessContentCallback` |
 | Màn 1: thẻ số theo `state`, biểu đồ theo ngày, thống kê lỗi và bỏ qua theo lý do |
 | Màn 2: danh sách dòng theo dõi, mới nhất trước, lọc đối tác, event, `state`, ngày |
 | Nhập tay có trạng thái riêng `MANUAL_SUCCESS` |
 | Cờ `needAction`: nhóm `MANUAL` chưa có số, hoặc `FAILED`, `IGNORED`; đóng cờ hằng ngày khi event kết thúc quá 3 ngày hoặc bài bị huỷ |
+| Bài có số (crawl có view, nhập tay, Crawl lại) thì đóng cờ hàng loạt mọi dòng ngày trước của bài, giữ nguyên `state` (26/12) |
 | Màn 3: gom theo bài các dòng `needAction = true`, tổng bộ đếm, lần có số gần nhất |
 | Giữ 90 ngày; số từ ngày lên tính năng; tính cả Crawl lại và nhập tay khi ghi được vào bài |
 | Không đổi cách job chọn video và gửi crawl |
@@ -624,8 +611,7 @@ Còn chờ:
 1. Thẻ số Màn 1 tính theo bài khác nhau, trạng thái lấy ở ngày gần nhất (như 9.1), hay đếm số dòng của cả khoảng?
 2. Ngưỡng quá hạn: đề xuất 2 giờ.
 3. Bài không qua kiểm hashtag (callback `completed` nhưng không ghi view): đề xuất ghi `FAILED` / `hashtag_invalid`.
-4. Bài đã có lại số tự động thì đóng cờ các dòng ngày trước: đề xuất có.
-5. Cờ dạng `bool` hay enum ghi lý do đóng cờ (`CLOSED_EVENT_ENDED`, `CLOSED_REJECTED`, `CLOSED_RECOVERED`): đề xuất enum.
+4. Cờ dạng `bool` hay enum ghi lý do đóng cờ (`CLOSED_EVENT_ENDED`, `CLOSED_REJECTED`, `CLOSED_RECOVERED`): đề xuất enum.
 
 ## 13. Đối chiếu use case
 
