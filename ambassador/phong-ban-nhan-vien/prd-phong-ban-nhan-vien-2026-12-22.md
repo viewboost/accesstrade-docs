@@ -3,7 +3,7 @@
 **Date:** 2026-12-22
 **Author:** Nguyễn Đăng Định
 **Reviewer:** Vinh Nguyễn
-**Version:** 1.8 — FR-014 còn một nút import (QC 26/12); 1.7 theo use case + mockup 0.4, chốt 24/12, review 25/12
+**Version:** 1.9 — một tài khoản chỉ là nhân viên của một đối tác, trang tài khoản Ambassador chọn thương hiệu trước (26/12); 1.8 FR-014 còn một nút import (QC 26/12); 1.7 theo use case + mockup 0.4, chốt 24/12, review 25/12
 **Project Level:** Level 3
 **Status:** Draft — chờ review
 **Phạm vi:** Đối tác đã bật mã nhân viên (`enableStaffCode`). Đối tác chưa bật không đổi hành vi.
@@ -119,7 +119,7 @@ Admin vận hành ◄── Lọc / cột / xuất theo phòng ban ở tab Creat
 
 ### 2.2 Hai khác biệt bắt buộc do kiến trúc
 
-1. **Gen Green một đơn vị, Ambassador nhiều đối tác.** Gen Green lưu nơi làm việc trên `users` và danh mục dùng chung toàn hệ thống. Ambassador mỗi đối tác một sơ đồ tổ chức, một người có thể là nhân viên của đối tác này mà không phải của đối tác kia. Vì vậy:
+1. **Gen Green một đơn vị, Ambassador nhiều đối tác.** Gen Green lưu nơi làm việc trên `users` và danh mục dùng chung toàn hệ thống. Ambassador mỗi đối tác một sơ đồ tổ chức, một người có thể là nhân viên của đối tác này mà không phải của đối tác kia (nhưng không là nhân viên của hai đối tác cùng lúc, FR-005). Vì vậy:
    - Danh mục phòng ban, danh sách nhân viên, đợt import đều có trường `partner`.
    - Mỗi đối tác là một ADV → danh mục chỉ một cấp (anh Vĩnh chốt 23/12).
    - Phòng ban của người dùng lưu trên `user-partners`, cạnh `statusStaff` và `staffCode`.
@@ -236,7 +236,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 **Priority:** Must Have
 
-**Description:** `GET /partners/:id/departments` (bắt đăng nhập) trả phòng ban `active` của đối tác: `code`, `name`, `parentName`, sắp theo `order` giảm dần rồi tên. Dùng cho ô chọn phòng ban ở popup và trang tài khoản (UC-01, UC-02, UC-03).
+**Description:** `GET /partners/:id/departments` (bắt đăng nhập) trả phòng ban `active` của đối tác: `code`, `name`, `parentName`, sắp theo `order` giảm dần rồi tên theo thứ tự tiếng Việt (Châu Đốc trước Châu Phú). Dùng cho ô chọn phòng ban ở popup và trang tài khoản (UC-01, UC-02, UC-03).
 
 **Business Rules:**
 - Đối tác chưa bật mã nhân viên → trả danh sách rỗng.
@@ -293,6 +293,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 | Mã không có trong danh sách, đang bật kiểm mã | Mã nhân viên không hợp lệ. Vui lòng kiểm tra lại hoặc liên hệ quản trị viên. |
 
 - Phòng gửi lên đã ẩn hoặc không thuộc đối tác → "Phòng ban này không còn dùng nữa. Vui lòng chọn phòng khác."
+- **Một tài khoản chỉ là nhân viên của một đối tác** (chị Huyền đề xuất, anh Vĩnh đồng ý 26/12): tài khoản đang là nhân viên của đối tác A (chưa bị gỡ, chưa nghỉ) xác nhận nhân viên ở đối tác B → từ chối, câu "Tài khoản này đã là nhân viên của {đối tác A}. Mỗi tài khoản chỉ là nhân viên của một đối tác." Chọn "Tôi không phải nhân viên" ở B vẫn được. Luật áp cả khi admin sửa trạng thái nhân viên và khi import tự khớp mã (dòng đó không khớp, xem trước ghi lý do).
 - Danh sách của đối tác có ghi phòng cho mã đó → **lấy theo danh sách**, kể cả khi người dùng chọn khác.
 - Danh sách không ghi phòng (hoặc mã không có trong danh sách và đang tắt kiểm mã) → lấy phòng người dùng chọn. Chọn "Chưa rõ" → Chưa phân phòng ban.
 - Báo kết quả cho người dùng:
@@ -332,7 +333,8 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 **Priority:** Must Have
 
 **Description:**
-- Trang tài khoản (UC-03) có mục **"Thông tin công tác"**. `frontend/` hiện chưa có mục này nên thêm mới. Đối tác không bật mã nhân viên thì không có mục. Người là nhân viên của nhiều đối tác thấy mỗi đối tác một khối.
+- Trang tài khoản (UC-03) có mục **"Thông tin công tác"**. `frontend/` hiện chưa có mục này nên thêm mới. Đối tác không bật mã nhân viên thì không có mục.
+- `frontend/` (Ambassador, nhiều đối tác): **chọn thương hiệu trước** như Gen Green (anh Vĩnh chốt 26/12). Mục có một ô chọn thương hiệu (chỉ đối tác bật mã nhân viên); chọn xong mới hiện mã nhân viên, phòng ban của thương hiệu đó theo bảng dưới. Mặc định chọn sẵn đối tác người dùng đang là nhân viên, chưa là nhân viên của ai thì để trống. Không dàn mỗi đối tác một khối. Web riêng một đối tác (`hdbank/`) hiện thẳng khối của đối tác đó.
 
 | Tình trạng | Hiện gì |
 |---|---|
@@ -353,6 +355,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 - Đang trong thời gian chờ gỡ (FR-012): sửa phòng ban không huỷ lịch gỡ.
 
 **Acceptance Criteria:**
+- [ ] `frontend/`: trang tài khoản có ô chọn thương hiệu; chưa chọn thì không hiện mã, phòng ban; không còn dàn mỗi đối tác một khối
 - [ ] Nhân viên chưa có phòng chọn được một lần ở trang tài khoản; chọn xong chỉ còn xem
 - [ ] Gọi `PUT /users/department` khi đã có phòng → bị từ chối
 - [ ] Admin sửa phòng không nhập lý do → không lưu được; lưu xong lịch sử có một dòng ghi tên admin và lý do
@@ -973,5 +976,6 @@ Nhánh `feat/staff-workplace-department` (cắt từ `release`), PR AT-Core/amba
 | 1.4 | 2026-12-24 | Theo comment chị Huyền 23/12: import danh mục phòng ban từ Excel/CSV (FR-002), mã trống tự sinh, thêm `parentName` (đơn vị chủ quản, chỉ tham khảo), tên phòng ban duy nhất trong đối tác, không xoá phòng ban vắng trong file; cập nhật OQ-1 |
 | 1.5 | 2026-12-24 | Đồng bộ với code và tech spec: mã tự sinh lấy số lớn nhất + 1; dấu migration `rbac-v9`; xem import dùng `code.view`; bỏ thông báo "Xác minh thất bại" (4 loại); số ngày chờ gỡ theo env; thêm `INVALID_EMPLOYEE_CODE`; `no_match` luôn 0; import danh mục ghi không transaction; AC chặn gán phòng ban đã ẩn |
 | 1.6 | 2026-12-24 | HDBank giữ web riêng `hdbank/` (đóng OQ-5): thêm luồng mã nhân viên + mục phòng ban chỉ xem như fecredit; nâng `hdbank/` lên Umi 4 + React 18, vá CVE |
+| 1.9 | 2026-12-26 | FR-005: một tài khoản chỉ là nhân viên của một đối tác, áp cả admin sửa tay và import tự khớp (chị Huyền đề xuất, anh Vĩnh đồng ý). FR-006: trang tài khoản `frontend/` chọn thương hiệu trước như Gen Green, không dàn mỗi đối tác một khối (anh Vĩnh chốt). Theo QC 26/12: danh mục xếp theo tên tiếng Việt, lịch sử chuyển phòng ghi tên admin |
 | 1.8 | 2026-12-26 | FR-014: bỏ nút "Nhập từ Excel" (import 1 cột mã), chỉ giữ "Import danh sách nhân viên" vì nút mới đã nhận file chỉ có cột Mã NV, có xem trước và hoàn tác (QC chị Huyền 26/12). Bảng hiện trạng mục 112 giữ nguyên vì mô tả code trước khi làm |
 | 1.7 | 2026-12-25 | Theo use case + mockup 0.4: nhân viên chọn phòng ban (FR-003, 005, 006); 10 chốt 24/12; review 25/12: luồng chính, các frontend khác (FR-020, 021), `ops_manager` qua `rbac-v10`, tách nâng Umi 4 |
