@@ -334,7 +334,10 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 
 **Description:**
 - Trang tài khoản (UC-03) có mục **"Thông tin công tác"**. `frontend/` hiện chưa có mục này nên thêm mới. Đối tác không bật mã nhân viên thì không có mục.
-- `frontend/` (Ambassador, nhiều đối tác): **chọn thương hiệu trước** như Gen Green (anh Vĩnh chốt 26/12). Mục có một ô chọn thương hiệu (chỉ đối tác bật mã nhân viên); chọn xong mới hiện mã nhân viên, phòng ban của thương hiệu đó theo bảng dưới. Mặc định chọn sẵn đối tác người dùng đang là nhân viên, chưa là nhân viên của ai thì để trống. Không dàn mỗi đối tác một khối. Web riêng một đối tác (`hdbank/`) hiện thẳng khối của đối tác đó.
+- `frontend/` (Ambassador, nhiều đối tác) theo mockup 26/12 của chị Huyền (anh Vĩnh chốt: không dàn mỗi đối tác một khối; xác nhận thì chọn thương hiệu trước như Gen Green):
+  - Chưa là nhân viên của đối tác nào: câu "Bạn là nhân viên của đối tác? Xác nhận mã nhân viên để tham gia chiến dịch dành riêng cho nhân viên." + nút "Nhập mã nhân viên". Nút mở popup "Xác nhận nhân viên": chọn **"Bạn làm việc tại"** (đối tác bật mã nhân viên) trước, rồi mới hiện ô mã + ô phòng ban như FR-005. Đối tác bật kiểm mã mà danh sách trống: chỉ câu liên hệ bộ phận hỗ trợ và nút "Đóng".
+  - Đã là nhân viên: một dòng của đối tác đã xác nhận (logo, tên, "✓ Đã xác nhận", mã nhân viên, phòng ban hoặc "Chưa phân phòng ban" + "Chọn phòng ban"); cuối mục "Cần đổi mã hoặc phòng ban, vui lòng liên hệ quản trị viên."
+  - Web riêng một đối tác (`hdbank/`) hiện thẳng khối của đối tác đó.
 
 | Tình trạng | Hiện gì |
 |---|---|
@@ -355,7 +358,7 @@ Kiểm trên `vcreator` `develop` @`2041d524`:
 - Đang trong thời gian chờ gỡ (FR-012): sửa phòng ban không huỷ lịch gỡ.
 
 **Acceptance Criteria:**
-- [ ] `frontend/`: trang tài khoản có ô chọn thương hiệu; chưa chọn thì không hiện mã, phòng ban; không còn dàn mỗi đối tác một khối
+- [ ] `frontend/`: chưa là nhân viên thì nút "Nhập mã nhân viên" mở popup chọn đối tác trước rồi mới nhập mã; đã là nhân viên thì một dòng của đối tác đó; không còn dàn mỗi đối tác một khối
 - [ ] Nhân viên chưa có phòng chọn được một lần ở trang tài khoản; chọn xong chỉ còn xem
 - [ ] Gọi `PUT /users/department` khi đã có phòng → bị từ chối
 - [ ] Admin sửa phòng không nhập lý do → không lưu được; lưu xong lịch sử có một dòng ghi tên admin và lý do
@@ -976,6 +979,6 @@ Nhánh `feat/staff-workplace-department` (cắt từ `release`), PR AT-Core/amba
 | 1.4 | 2026-12-24 | Theo comment chị Huyền 23/12: import danh mục phòng ban từ Excel/CSV (FR-002), mã trống tự sinh, thêm `parentName` (đơn vị chủ quản, chỉ tham khảo), tên phòng ban duy nhất trong đối tác, không xoá phòng ban vắng trong file; cập nhật OQ-1 |
 | 1.5 | 2026-12-24 | Đồng bộ với code và tech spec: mã tự sinh lấy số lớn nhất + 1; dấu migration `rbac-v9`; xem import dùng `code.view`; bỏ thông báo "Xác minh thất bại" (4 loại); số ngày chờ gỡ theo env; thêm `INVALID_EMPLOYEE_CODE`; `no_match` luôn 0; import danh mục ghi không transaction; AC chặn gán phòng ban đã ẩn |
 | 1.6 | 2026-12-24 | HDBank giữ web riêng `hdbank/` (đóng OQ-5): thêm luồng mã nhân viên + mục phòng ban chỉ xem như fecredit; nâng `hdbank/` lên Umi 4 + React 18, vá CVE |
-| 1.9 | 2026-12-26 | FR-005: một tài khoản chỉ là nhân viên của một đối tác, áp cả admin sửa tay và import tự khớp (chị Huyền đề xuất, anh Vĩnh đồng ý). FR-006: trang tài khoản `frontend/` chọn thương hiệu trước như Gen Green, không dàn mỗi đối tác một khối (anh Vĩnh chốt). Theo QC 26/12: danh mục xếp theo tên tiếng Việt, lịch sử chuyển phòng ghi tên admin |
+| 1.9 | 2026-12-26 | FR-005: một tài khoản chỉ là nhân viên của một đối tác, áp cả admin sửa tay và import tự khớp (chị Huyền đề xuất, anh Vĩnh đồng ý). FR-006: trang tài khoản `frontend/` theo mockup 26/12 (popup chọn đối tác trước rồi nhập mã; đã là nhân viên thì một dòng), không dàn mỗi đối tác một khối (anh Vĩnh chốt). Theo QC 26/12: danh mục xếp theo tên tiếng Việt, lịch sử chuyển phòng ghi tên admin |
 | 1.8 | 2026-12-26 | FR-014: bỏ nút "Nhập từ Excel" (import 1 cột mã), chỉ giữ "Import danh sách nhân viên" vì nút mới đã nhận file chỉ có cột Mã NV, có xem trước và hoàn tác (QC chị Huyền 26/12). Bảng hiện trạng mục 112 giữ nguyên vì mô tả code trước khi làm |
 | 1.7 | 2026-12-25 | Theo use case + mockup 0.4: nhân viên chọn phòng ban (FR-003, 005, 006); 10 chốt 24/12; review 25/12: luồng chính, các frontend khác (FR-020, 021), `ops_manager` qua `rbac-v10`, tách nâng Umi 4 |
